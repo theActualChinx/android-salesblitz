@@ -140,7 +140,7 @@ public class InvoicingActivity extends AppCompatActivity {
 
             List<String> products = new ArrayList<>();
             products.add("Select Product");
-            productList = new ProductEntity(db).getAllProducts();
+            productList = new ProductEntity(db).getAllProducts().stream().filter(a -> new StockMovementService(this).getStockLeft(a.getId().toString()) > 0).collect(Collectors.toList());
             products.addAll(productList.stream().map(IdNameDTO::getName).collect(Collectors.toList()));
 
             header.configure(false, visit.getCustomer().getName(), "Currency : " + invoice.getCurrency().getName(), true);
@@ -273,6 +273,20 @@ public class InvoicingActivity extends AppCompatActivity {
             totalUpdateTask = null;
         }
         super.onDestroy();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // Cancel the timer when activity is paused to prevent unnecessary updates
+        if (totalUpdateTimer != null) {
+            totalUpdateTimer.cancel();
+            totalUpdateTimer = null;
+        }
+        if (totalUpdateTask != null) {
+            totalUpdateTask.cancel();
+            totalUpdateTask = null;
+        }
     }
 
     public void startPayment(View view) {

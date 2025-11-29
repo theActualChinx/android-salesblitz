@@ -26,6 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 public class SyncService {
@@ -51,6 +52,11 @@ public class SyncService {
     }
 
     public void syncAll() {
+        if (company == null || seller == null) {
+            Log.e("SyncingTask", "Cannot sync. Company or seller not initialized.");
+            new SyncCompletionNotifier().notifySyncCompleted(false);
+            return;
+        }
         List<String> tasks = List.of(
             "priceLists",
             "receiptDetails",
@@ -62,11 +68,14 @@ public class SyncService {
             "transfers"
         );
 
+        AtomicBoolean hasFailure = new AtomicBoolean(false);
+
         // Keep track of submitted futures
         List<CompletableFuture<Void>> futures = tasks.stream().map(task -> CompletableFuture.runAsync(() -> runTask(task), executor)
                     .thenRun(() -> System.out.println("✅ Finished: " + task))
                     .exceptionally(ex -> {
-                        System.err.println("❌ Failed: " + task + " - " + ex.getMessage());
+                        Log.e("SyncingTask", "❌ Failed: " + task, ex);
+                        hasFailure.set(true);
                         return null;
                     }))
             .collect(Collectors.toList());
@@ -75,21 +84,27 @@ public class SyncService {
         CompletableFuture<Void> allDone = CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
         allDone.thenRun(() -> {
             System.out.println("🎉 All tasks completed!");
-            new SyncCompletionNotifier().notifySyncCompleted(true);
+            new SyncCompletionNotifier().notifySyncCompleted(!hasFailure.get());
         });
     }
 
     private void runTask(String task) {
-        switch (task) {
-            case "priceLists" -> syncPrices().run();
-            case "receiptDetails" -> syncReceiptDetails().run();
-            case "customers" -> syncCustomers().run();
-            case "customerVisits" -> syncCustomerVisits().run();
-            case "invoices" -> syncInvoices().run();
-            case "invoiceLines" -> syncInvoiceLines().run();
-            case "cashbook" -> syncCashbook().run();
-            case "transfers" -> syncTransfers().run();
-            default -> System.out.println("Unknown task: " + task);
+        try {
+            switch (task) {
+                case "priceLists" -> syncPrices().run();
+                case "receiptDetails" -> syncReceiptDetails().run();
+                case "customers" -> syncCustomers().run();
+
+                case "customerVisits" -> syncCustomerVisits().run();
+                case "invoices" -> syncInvoices().run();
+                case "invoiceLines" -> syncInvoiceLines().run();
+                case "cashbook" -> syncCashbook().run();
+                case "transfers" -> syncTransfers().run();
+                default -> System.out.println("Unknown task: " + task);
+            }
+        } catch (Exception e) {
+            Log.e("SyncingTask", "Task execution failed: " + task, e);
+            throw new RuntimeException("Task failed: " + task, e);
         }
     }
 
@@ -99,7 +114,6 @@ public class SyncService {
             try {
                 String response = new HttpService().getRequestFuture("priceLists", Map.of("company", company, "sellerId", seller)).get();
                 try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
-                    // Implement price synchronization logic here
                     JSONObject object = new JSONObject(response);
                     if (object.getBoolean("response")) {
                         PriceListEntity pl = new PriceListEntity(db);
@@ -120,10 +134,12 @@ public class SyncService {
                         }
                     }
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    Log.e("SyncingTask", "Error syncing price lists", e);
+                    throw new RuntimeException("Failed to sync price lists", e);
                 }
             } catch (Exception exc) {
-                exc.printStackTrace();
+                Log.e("SyncingTask", "Error fetching price lists", exc);
+                throw new RuntimeException("Failed to fetch price lists", exc);
             }
         };
     }
@@ -134,7 +150,6 @@ public class SyncService {
             try {
                 String response = new HttpService().getRequestFuture("receiptDetails", Map.of("company", company)).get();
                 try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
-                    // Implement receipt details synchronization logic here
                     JSONObject object = new JSONObject(response);
                     if (object.getBoolean("response")) {
                         ReceiptDetailEntity detail = new ReceiptDetailEntity(db);
@@ -146,10 +161,12 @@ public class SyncService {
                         }
                     }
                 } catch (Exception e) {
-                    e.printStackTrace();
+                    Log.e("SyncingTask", "Error syncing receipt details", e);
+                    throw new RuntimeException("Failed to sync receipt details", e);
                 }
             } catch (Exception exc) {
-                exc.printStackTrace();
+                Log.e("SyncingTask", "Error fetching receipt details", exc);
+                throw new RuntimeException("Failed to fetch receipt details", exc);
             }
         };
     }
@@ -170,8 +187,8 @@ public class SyncService {
                     Log.i("SyncingTask", "Found " + unsyncedCustomers.size() + " unsynced customers");
 
                     List<Map<String, String>> customerList = new ArrayList<>();
-                    Map<String, String> customersMap = new HashMap<>();
                     for (CustomerEntity.Customer customer : unsyncedCustomers) {
+                        Map<String, String> customersMap = new HashMap<>();
                         customersMap.put("id", customer.getId());
                         customersMap.put("name", customer.getName());
                         customersMap.put("geolocation", customer.getGeoLocation());
@@ -204,6 +221,7 @@ public class SyncService {
                 }
             } catch (Exception e) {
                 Log.e("SyncingTask", "Error syncing customers", e);
+                throw new RuntimeException("Failed to sync customers", e);
             }
         };
     }
@@ -218,7 +236,7 @@ public class SyncService {
                 CustomerVisitEntity visitEntity = new CustomerVisitEntity(db);
 
                 // Get all unsynced customer visits
-                List<CustomerVisitEntity.CustomerVisit> unsyncedVisits = visitEntity.getUnsyncedVisits();
+                List<CustomerVisitEntity.CustomerVisit> unsyncedVisits = visitEntity.getVisitsForSync();
 
                 if (!unsyncedVisits.isEmpty()) {
                     Log.i("SyncingTask", "Found " + unsyncedVisits.size() + " unsynced customer visits");
@@ -265,6 +283,7 @@ public class SyncService {
                 }
             } catch (Exception e) {
                 Log.e("SyncingTask", "Error syncing customer visits", e);
+                throw new RuntimeException("Failed to sync customer visits", e);
             }
         };
     }
@@ -279,7 +298,7 @@ public class SyncService {
                 InvoiceEntity invoiceEntity = new InvoiceEntity(db);
 
                 // Get all unsynced invoices
-                List<InvoiceEntity.Invoice> unsyncedInvoices = invoiceEntity.getUnsyncedInvoices();
+                List<InvoiceEntity.Invoice> unsyncedInvoices = invoiceEntity.getInvoicesForSync();
 
                 if (!unsyncedInvoices.isEmpty()) {
                     Log.i("SyncingTask", "Found " + unsyncedInvoices.size() + " unsynced invoices");
@@ -308,6 +327,8 @@ public class SyncService {
                     params.put("blitz", blitz);
                     params.put("data", invoicesArray.toString());
 
+                    Log.i("SyncingTask", "Syncing invoices with params: " + params.toString());
+
                     // Make the API call
                     String response = new HttpService().postRequestFuture("syncInvoices", params).get();
                     JSONObject responseObj = new JSONObject(response);
@@ -326,6 +347,7 @@ public class SyncService {
                 }
             } catch (Exception e) {
                 Log.e("SyncingTask", "Error syncing invoices", e);
+                throw new RuntimeException("Failed to sync invoices", e);
             }
         };
     }
@@ -383,6 +405,7 @@ public class SyncService {
                 }
             } catch (Exception e) {
                 Log.e("SyncingTask", "Error syncing invoice lines", e);
+                throw new RuntimeException("Failed to sync invoice lines", e);
             }
         };
     }
@@ -407,12 +430,10 @@ public class SyncService {
                     for (CashbookEntity.CashbookEntry entry : unsyncedEntries) {
                         JSONObject entryJson = new JSONObject();
                         entryJson.put("id", entry.getId());
-                        entryJson.put("blitzId", entry.getBlitz().getId());
-                        entryJson.put("visitId", entry.getVisit().getId());
                         if (entry.getInvoiceId() != null) {
-                            entryJson.put("invoiceId", entry.getInvoiceId());
+                            entryJson.put("invoice", entry.getInvoiceId());
                         }
-                        entryJson.put("paymentMethodId", entry.getPaymentMethod().getId());
+                        entryJson.put("paymentMethod", entry.getPaymentMethod().getId());
                         entryJson.put("amount", entry.getAmount());
                         if (entry.getPercentageOfInvoice() != null) {
                             entryJson.put("percentageOfInvoice", entry.getPercentageOfInvoice());
@@ -425,7 +446,8 @@ public class SyncService {
                     Map<String, String> requestData = new HashMap<>();
                     requestData.put("company", company);
                     requestData.put("seller", seller);
-                    requestData.put("cashbookEntries", entriesArray.toString());
+                    requestData.put("blitz", blitz);
+                    requestData.put("data", entriesArray.toString());
 
                     // Make the API call
                     String response = new HttpService().postRequestFuture("syncCashbook", requestData).get();
@@ -445,6 +467,7 @@ public class SyncService {
                 }
             } catch (Exception e) {
                 Log.e("SyncingTask", "Error syncing cashbook entries", e);
+                throw new RuntimeException("Failed to sync cashbook entries", e);
             }
         };
     }
@@ -453,7 +476,7 @@ public class SyncService {
         Log.i("SyncingTask", "▶ Fetching transfers...");
         return () -> {
             try {
-                String response = new HttpService().getRequestFuture("transfersToSync", Map.of("company", company, "seller", seller)).get();
+                String response = new HttpService().postRequestFuture("transfersToSync", Map.of("company", company, "seller", seller)).get();
                 try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
                     List<UUID> syncedTransfers = new ArrayList<>();
                     JSONObject object = new JSONObject(response);
@@ -473,14 +496,16 @@ public class SyncService {
                             itemMap.put("company", company);
                             itemMap.put("seller", seller);
                             itemMap.put("data", new JSONArray(syncedTransfers).toString());
-                            new HttpService().postRequestAsync("syncedTransfers",  itemMap, null);
+                            new HttpService().postRequestAsync("syncedTransfers", itemMap, null);
                         }
                     }
                 } catch (Exception ex) {
                     Log.e("SyncingTask", "Error processing transfers", ex);
+                    throw new RuntimeException("Failed to process transfers", ex);
                 }
             } catch (Exception exc) {
                 Log.e("SyncingTask", "Error fetching transfers", exc);
+                throw new RuntimeException("Failed to fetch transfers", exc);
             }
         };
     }

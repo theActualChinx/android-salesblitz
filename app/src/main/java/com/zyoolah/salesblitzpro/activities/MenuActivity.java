@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -15,9 +16,6 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.sunmi.peripheral.printer.InnerPrinterCallback;
-import com.sunmi.peripheral.printer.InnerPrinterManager;
-import com.sunmi.peripheral.printer.SunmiPrinterService;
 import com.zyoolah.salesblitzpro.R;
 import com.zyoolah.salesblitzpro.adapters.CategoryContributionAdapter;
 import com.zyoolah.salesblitzpro.adapters.GridItemAdapter;
@@ -31,15 +29,12 @@ import com.zyoolah.salesblitzpro.persistence.entities.InvoiceEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceLineEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.ProductEntity;
 import com.zyoolah.salesblitzpro.services.DBService;
-import com.zyoolah.salesblitzpro.services.PrintService;
 import com.zyoolah.salesblitzpro.utils.SunmiPrintHelper;
 
 import java.sql.Date;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
@@ -79,14 +74,21 @@ public class MenuActivity extends AppCompatActivity {
             });
         });
 
-        
 
         List<GridItemDTO> items = List.of(
             new GridItemDTO(getDrawable(R.drawable.users), "Customers", () -> {
                 startActivity(new Intent(this, CustomerListActivity.class));
             }),
             new GridItemDTO(getDrawable(R.drawable.cash), "Pricelists", () -> {
-                startActivity(new Intent(this, PriceListsActivity.class));
+                try (SQLiteDatabase db = new DBService(this).getReadableDatabase()) {
+                    if (new ProductEntity(db).getAllProducts().isEmpty()) {
+                        Toast.makeText(this, "No products found for your linked warehouses.", Toast.LENGTH_LONG).show();
+                    } else {
+                        startActivity(new Intent(this, PriceListsActivity.class));
+                    }
+                } catch (Exception exc) {
+                    exc.printStackTrace();
+                }
             }),
             new GridItemDTO(getDrawable(R.drawable.transfer), "Stock Mvt.", () -> {
                 startActivity(new Intent(this, StockMovementActivity.class));
@@ -127,7 +129,7 @@ public class MenuActivity extends AppCompatActivity {
             this.channel.setText("Channel: " + blitz.getChannel());
             this.route.setText("Route: " + blitz.getRoute());
 
-            this.amount.setText("Total Sales : $" + new DecimalFormat("0.00").format(new InvoiceLineEntity(db).getAllInvoiceLines().stream().mapToDouble(InvoiceLineEntity.InvoiceLine::getLinePrice).sum()));
+            this.amount.setText("Total Sales : $" + new DecimalFormat("0.00").format(new InvoiceLineEntity(db).getInvoiceLinesByBlitz(new BlitzEntity(db).getCurrentBlitz().getId().toString()).stream().mapToDouble(InvoiceLineEntity.InvoiceLine::getLinePrice).sum()));
 
             // Load category contribution data
             loadCategoryContribution();

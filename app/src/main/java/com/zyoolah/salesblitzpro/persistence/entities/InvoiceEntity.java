@@ -6,7 +6,6 @@ import android.database.sqlite.SQLiteDatabase;
 import android.provider.BaseColumns;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -124,11 +123,22 @@ public class InvoiceEntity implements BaseColumns {
         return rowsAffected > 0;
     }
 
+    public int getUnsyncedInvoiceCount() {
+        String sql = "SELECT COUNT(*) FROM " + TABLE_NAME + " WHERE " + COLUMN_SYNCED + " = 0";
+        Cursor cursor = db.rawQuery(sql, null);
+        int count = 0;
+        if (cursor.moveToFirst()) {
+            count = cursor.getInt(0);
+        }
+        cursor.close();
+        return count;
+    }
+
     /**
      * Get all unsynced invoices
      * @return List of unsynced invoices
      */
-    public List<Invoice> getUnsyncedInvoices() {
+    public List<Invoice> getInvoicesForSync() {
         String sql = "SELECT i." + _ID + ", " +
                 "i." + COLUMN_BLITZ_ID + ", " +
                 "i." + COLUMN_VISIT_ID + ", " +
@@ -143,7 +153,8 @@ public class InvoiceEntity implements BaseColumns {
                 "FROM " + TABLE_NAME + " i " +
                 "JOIN " + BlitzEntity.TABLE_NAME + " b ON i." + COLUMN_BLITZ_ID + " = b." + _ID + " " +
                 "JOIN " + CurrencyEntity.TABLE_NAME + " c ON i." + COLUMN_CURRENCY_ID + " = c." + _ID + " " +
-                "WHERE i." + COLUMN_SYNCED + " = 0 OR i." + COLUMN_SYNCED + " IS NULL";
+                "JOIN " + CustomerVisitEntity.TABLE_NAME + " v ON i." + COLUMN_VISIT_ID + " = v." + _ID + " " +
+                "WHERE NOT v." + CustomerVisitEntity.COLUMN_END_TIME + " IS NULL";
 
         Cursor cursor = db.rawQuery(sql, null);
         List<Invoice> invoices = new ArrayList<>();
@@ -199,6 +210,11 @@ public class InvoiceEntity implements BaseColumns {
         );
 
         return rowsAffected > 0;
+    }
+
+    public boolean clearAll() {
+        int rowsDeleted = db.delete(TABLE_NAME, COLUMN_SYNCED + " = ?", new String[]{"1"});
+        return rowsDeleted > 0;
     }
 
     public List<Invoice> getInvoicesByVisit(String visitId) {

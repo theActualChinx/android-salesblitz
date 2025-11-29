@@ -1,13 +1,12 @@
 package com.zyoolah.salesblitzpro.services;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class SyncCompletionNotifier {
 
-    private static List<SBSyncCompletionListener> listeners = new ArrayList<>();
+    private static final CopyOnWriteArrayList<SBSyncCompletionListener> listeners = new CopyOnWriteArrayList<>();
 
-    public void registerListener(SBSyncCompletionListener listener) {
+    public synchronized void registerListener(SBSyncCompletionListener listener) {
         if (!listeners.contains(listener)) {
             listeners.add(listener);
         }
@@ -15,11 +14,16 @@ public class SyncCompletionNotifier {
 
     public void notifySyncCompleted(boolean success) {
         for (SBSyncCompletionListener listener : listeners) {
-            listener.onSyncCompleted(success);
+            try {
+                listener.onSyncCompleted(success);
+            } catch (Exception e) {
+                // Log but don't let one listener failure affect others
+                android.util.Log.e("SyncCompletionNotifier", "Error notifying listener", e);
+            }
         }
     }
 
-    public void unregisterListener(SBSyncCompletionListener listener) {
+    public synchronized void unregisterListener(SBSyncCompletionListener listener) {
         listeners.remove(listener);
     }
 

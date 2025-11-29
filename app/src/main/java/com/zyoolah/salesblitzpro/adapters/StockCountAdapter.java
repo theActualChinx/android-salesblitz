@@ -47,11 +47,21 @@ public class StockCountAdapter extends RecyclerView.Adapter<StockCountAdapter.Vi
         holder.productCode.setText(item.getProductCode());
         holder.systemStock.setText(String.valueOf(item.getSystemStock()));
 
-        // Set the actual count value from our HashMap or default to system stock
-        holder.actualCount.setText(String.valueOf(actualCounts.get(item.getProductId())));
+        // Remove any existing TextWatcher to prevent conflicts
+        if (holder.textWatcher != null) {
+            holder.actualCount.removeTextChangedListener(holder.textWatcher);
+        }
 
-        // Add text change listener to update the actual count in the HashMap
-        holder.actualCount.addTextChangedListener(new TextWatcher() {
+        // Set the actual count value from our HashMap or default to system stock
+        Double currentValue = actualCounts.get(item.getProductId());
+        if (currentValue == null) {
+            currentValue = item.getSystemStock();
+            actualCounts.put(item.getProductId(), currentValue);
+        }
+        holder.actualCount.setText(String.valueOf(currentValue));
+
+        // Create and set a new TextWatcher for this item
+        holder.textWatcher = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
                 // Not needed
@@ -68,11 +78,18 @@ public class StockCountAdapter extends RecyclerView.Adapter<StockCountAdapter.Vi
                     double value = s.toString().isEmpty() ? 0 : Double.parseDouble(s.toString());
                     actualCounts.put(item.getProductId(), value);
                 } catch (NumberFormatException e) {
-                    // If parsing fails, keep the previous value
-                    holder.actualCount.setText(String.valueOf(actualCounts.get(item.getProductId())));
+                    // If parsing fails, reset to the stored value
+                    Double storedValue = actualCounts.get(item.getProductId());
+                    if (storedValue != null) {
+                        holder.actualCount.removeTextChangedListener(holder.textWatcher);
+                        holder.actualCount.setText(String.valueOf(storedValue));
+                        holder.actualCount.addTextChangedListener(holder.textWatcher);
+                    }
                 }
             }
-        });
+        };
+
+        holder.actualCount.addTextChangedListener(holder.textWatcher);
     }
 
     @Override
@@ -102,6 +119,7 @@ public class StockCountAdapter extends RecyclerView.Adapter<StockCountAdapter.Vi
         TextView productCode;
         TextView systemStock;
         EditText actualCount;
+        TextWatcher textWatcher;
 
         ViewHolder(View itemView) {
             super(itemView);

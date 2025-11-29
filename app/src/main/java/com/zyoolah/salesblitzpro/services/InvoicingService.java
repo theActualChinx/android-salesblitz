@@ -9,6 +9,7 @@ import com.zyoolah.salesblitzpro.persistence.entities.CustomerVisitEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceLineEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.SellerEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.StockMovementEntity;
 
 import java.util.List;
 import java.util.UUID;
@@ -40,29 +41,24 @@ public class InvoicingService {
 
     public void cancelInvoice(String invoiceId) {
         try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
-            db.beginTransaction();
             try {
+                for (InvoiceLineEntity.InvoiceLine line : new InvoiceLineEntity(db).getInvoiceLinesByInvoice(invoiceId)) {
+                    new StockMovementService(ctx).removeStockMovement(line.getId());
+                }
                 new InvoiceLineEntity(db).deleteByInvoice(invoiceId);
                 new InvoiceEntity(db).markInvoiceAsCancelled(invoiceId);
-                db.setTransactionSuccessful();
             } catch (Exception exc) {
                 exc.printStackTrace();
-            } finally {
-                db.endTransaction();
             }
         }
     }
 
     public void finalizeInvoice(String invoiceId) {
         try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
-            db.beginTransaction();
             try {
                 new InvoiceEntity(db).markInvoiceAsCompleted(invoiceId);
-                db.setTransactionSuccessful();
             } catch (Exception exc) {
                 exc.printStackTrace();
-            } finally {
-                db.endTransaction();
             }
         }
     }

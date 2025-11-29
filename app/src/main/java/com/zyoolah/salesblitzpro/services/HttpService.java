@@ -2,7 +2,6 @@ package com.zyoolah.salesblitzpro.services;
 
 import android.util.Log;
 
-import com.squareup.okhttp.FormEncodingBuilder;
 import com.squareup.okhttp.HttpUrl;
 import com.squareup.okhttp.MediaType;
 import com.squareup.okhttp.OkHttpClient;
@@ -19,11 +18,13 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 public class HttpService {
 
-    private final String BASE_URL = "https://200d595bbe6b.ngrok.app/api/v2/sync/";
-    private final OkHttpClient client = new OkHttpClient();
+    private final String BASE_URL = "http://prodistro.zyoo.la:8088/api/v2/sync/";
+    //private final String BASE_URL = "http://192.168.137.217:8080/api/v2/sync/";
+    private final OkHttpClient client;
     private final ExecutorService executorService;
 
     public interface HttpCallback {
@@ -32,6 +33,14 @@ public class HttpService {
     }
 
     public HttpService() {
+
+        // Configure OkHttpClient with timeouts
+
+        client = new OkHttpClient();
+        client.setConnectTimeout(180, TimeUnit.SECONDS);
+        client.setReadTimeout(180, TimeUnit.SECONDS);
+        client.setWriteTimeout(180, TimeUnit.SECONDS);
+
         // Create a cached thread pool that reuses threads and creates new ones as needed
         executorService = Executors.newCachedThreadPool();
     }
@@ -131,6 +140,11 @@ public class HttpService {
         if (!response.isSuccessful()) {
             throw new IOException("Unexpected response code: " + response);
         }
+
+        if (response.body() == null) {
+            throw new IOException("Response body is null");
+        }
+
         String res = response.body().string();
         Log.i("HttpService", "GET Response: " + res);
         return res;
@@ -165,12 +179,17 @@ public class HttpService {
         if (!response.isSuccessful()) {
             throw new IOException("Unexpected response code: " + response);
         }
+
+        if (response.body() == null) {
+            throw new IOException("Response body is null");
+        }
+
         String res = response.body().string();
-        Log.i("HttpService", "GET Response: " + res);
+        Log.i("HttpService", "POST Response: " + res);
         return res;
 
     }
-    
+
     /**
      * Shutdown the executor service
      * Should be called when the app is closing or the service is no longer needed

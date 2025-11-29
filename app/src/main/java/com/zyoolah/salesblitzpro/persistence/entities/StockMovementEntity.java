@@ -200,6 +200,10 @@ public class StockMovementEntity implements BaseColumns {
         return totalQuantity;
     }
 
+    public void clearAll() {
+        db.delete(TABLE_NAME, null, null);
+    }
+
     public static class StockMovement {
         private String id;
         private BlitzEntity.Blitz blitz;

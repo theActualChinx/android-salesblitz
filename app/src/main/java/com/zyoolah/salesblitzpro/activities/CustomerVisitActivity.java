@@ -104,9 +104,9 @@ public class CustomerVisitActivity extends AppCompatActivity implements SBLocati
         startVisitButton.setOnClickListener(v -> {
             v.setEnabled(false);
             try (SQLiteDatabase db = new DBService(this).getWritableDatabase()) {
-                if (new LocationService(this).checkProximity(Double.valueOf(location.split(",")[0]), Double.valueOf(location.split(",")[1]), Double.valueOf(selectedCustomer.getGeoLocation().split(",")[0]), Double.valueOf(selectedCustomer.getGeoLocation().split(",")[1]), 30)) {
+                if (new LocationService(this).checkProximity(Double.valueOf(location.split(",")[0]), Double.valueOf(location.split(",")[1]), Double.valueOf(selectedCustomer.getGeoLocation().split(",")[0]), Double.valueOf(selectedCustomer.getGeoLocation().split(",")[1]), 50)) {
                     CustomerEntity.Customer selectedCustomer = customers.get(customerSpinner.getSelectedItemPosition());
-                    new CustomerVisitEntity(db).insertCustomerVisit(seller.getId() + '-' + UUID.randomUUID(), blitz.getId().toString(), selectedCustomer.getId(), System.currentTimeMillis(), true);
+                    new CustomerVisitEntity(db).insertCustomerVisit(seller.getId() + '-' + UUID.randomUUID(), blitz.getId().toString(), selectedCustomer.getId(), System.currentTimeMillis() / 1000, true);
                     Toast.makeText(CustomerVisitActivity.this, "Visit started successfully for " + selectedCustomer.getName(), Toast.LENGTH_LONG).show();
 
                     Intent intent = new Intent(this, CustomerViewActivity.class);

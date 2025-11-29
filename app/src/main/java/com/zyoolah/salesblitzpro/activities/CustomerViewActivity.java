@@ -16,7 +16,6 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.sunmi.peripheral.printer.InnerPrinterManager;
 import com.zyoolah.salesblitzpro.R;
 import com.zyoolah.salesblitzpro.persistence.dtos.IdNameDTO;
 import com.zyoolah.salesblitzpro.persistence.entities.CurrencyEntity;
@@ -27,7 +26,6 @@ import com.zyoolah.salesblitzpro.services.InvoicingService;
 import com.zyoolah.salesblitzpro.services.SyncService;
 import com.zyoolah.salesblitzpro.views.TopHeaderLayout;
 
-import java.sql.Time;
 import java.text.DecimalFormat;
 import java.util.List;
 import java.util.stream.Collectors;

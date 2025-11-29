@@ -8,7 +8,6 @@ import android.provider.BaseColumns;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.UUID;
 
 public class CustomerVisitEntity implements BaseColumns {
 
@@ -234,19 +233,37 @@ public class CustomerVisitEntity implements BaseColumns {
     }
 
     public void endActiveVisit() {
-        String sql = "UPDATE " + TABLE_NAME + " SET " +
-                COLUMN_END_TIME + " = ?, " +
-                COLUMN_CURRENTLY_ACTIVE + " = 0 " +
-                "WHERE " + COLUMN_CURRENTLY_ACTIVE + " = 1";
+        // Get the active visit first to calculate minutes
+        CustomerVisit activeVisit = getActiveVisit();
+        if (activeVisit != null && activeVisit.getStartTime() != null) {
+            long currentTimeSeconds = System.currentTimeMillis() / 1000;
+            long durationMinutes = (currentTimeSeconds - activeVisit.getStartTime()) / 60;
 
-        db.execSQL(sql, new Object[]{System.currentTimeMillis()});
+            ContentValues values = new ContentValues();
+            values.put(COLUMN_END_TIME, currentTimeSeconds);
+            values.put(COLUMN_MINUTES, (int) durationMinutes);
+            values.put(COLUMN_CURRENTLY_ACTIVE, 0);
+
+            db.update(TABLE_NAME, values, COLUMN_CURRENTLY_ACTIVE + " = ?", new String[]{"1"});
+        }
+    }
+
+    public int getUnsyncedVisitCount() {
+        String sql = "SELECT COUNT(*) AS unsynced_count FROM " + TABLE_NAME + " WHERE " + COLUMN_SYNCED + " = 0";
+        Cursor cursor = db.rawQuery(sql, null);
+        int count = 0;
+        if (cursor.moveToFirst()) {
+            count = cursor.getInt(cursor.getColumnIndex("unsynced_count"));
+        }
+        cursor.close();
+        return count;
     }
 
     /**
      * Get all unsynced customer visits
      * @return List of unsynced customer visits
      */
-    public List<CustomerVisit> getUnsyncedVisits() {
+    public List<CustomerVisit> getVisitsForSync() {
         String sql = "SELECT cv." + _ID + ", " +
                 "cv." + COLUMN_BLITZ_ID + ", " +
                 "cv." + COLUMN_CUSTOMER_ID + ", " +
@@ -259,9 +276,9 @@ public class CustomerVisitEntity implements BaseColumns {
                 "c." + CustomerEntity.COLUMN_NAME + " AS customer_name, " +
                 "b." + BlitzEntity.COLUMN_CHANNEL + " AS blitz_channel " +
                 "FROM " + TABLE_NAME + " cv " +
-                "JOIN " + CustomerEntity.TABLE_NAME + " c ON cv." + COLUMN_CUSTOMER_ID + " = c." + _ID + " " +
+                "LEFT OUTER JOIN " + CustomerEntity.TABLE_NAME + " c ON cv." + COLUMN_CUSTOMER_ID + " = c." + _ID + " " +
                 "JOIN " + BlitzEntity.TABLE_NAME + " b ON cv." + COLUMN_BLITZ_ID + " = b." + _ID + " " +
-                "WHERE cv." + COLUMN_SYNCED + " = 0 OR cv." + COLUMN_SYNCED + " IS NULL";
+                "WHERE cv." + COLUMN_END_TIME + " IS NOT NULL";
 
         Cursor cursor = db.rawQuery(sql, null);
         List<CustomerVisit> visits = new ArrayList<>();
@@ -322,6 +339,10 @@ public class CustomerVisitEntity implements BaseColumns {
         );
 
         return rowsAffected > 0;
+    }
+
+    public void clearAll() {
+        db.delete(TABLE_NAME, COLUMN_SYNCED + " = ?", new String[]{"1"});
     }
 
     // Simple class to hold customer information
@@ -385,7 +406,7 @@ public class CustomerVisitEntity implements BaseColumns {
         }
 
         public Date getStartTimeAsDate() {
-            return startTime != null ? new Date(startTime) : null;
+            return startTime != null ? new Date(startTime * 1000) : null;
         }
 
         public Long getEndTime() {
@@ -393,7 +414,7 @@ public class CustomerVisitEntity implements BaseColumns {
         }
 
         public Date getEndTimeAsDate() {
-            return endTime != null ? new Date(endTime) : null;
+            return endTime != null ? new Date(endTime * 1000) : null;
         }
 
         public Integer getMinutes() {

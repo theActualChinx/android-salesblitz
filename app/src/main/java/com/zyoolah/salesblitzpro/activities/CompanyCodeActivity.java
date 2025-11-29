@@ -30,7 +30,6 @@ import com.zyoolah.salesblitzpro.views.TopHeaderLayout;
 
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 public class CompanyCodeActivity extends AppCompatActivity {
 

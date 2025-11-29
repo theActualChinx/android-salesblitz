@@ -56,4 +56,8 @@ public class PaymentMethodEntity implements BaseColumns {
         cursor.close();
         return paymentMethods;
     }
+
+    public void clearAll() {
+        db.delete(TABLE_NAME, null, null);
+    }
 }

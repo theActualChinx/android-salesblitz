@@ -30,6 +30,7 @@ import com.zyoolah.salesblitzpro.services.BlitzService;
 import com.zyoolah.salesblitzpro.services.CompanyService;
 import com.zyoolah.salesblitzpro.services.DBService;
 import com.zyoolah.salesblitzpro.services.GeneralService;
+import com.zyoolah.salesblitzpro.services.PrintService;
 import com.zyoolah.salesblitzpro.services.SellerService;
 import com.zyoolah.salesblitzpro.services.SyncWorker;
 import com.zyoolah.salesblitzpro.utils.SunmiPrintHelper;
@@ -40,8 +41,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
-
-import kotlinx.coroutines.internal.Symbol;
 
 public class RestingActivity extends AppCompatActivity {
 
@@ -92,6 +91,7 @@ public class RestingActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.loading_bar);
         forTransactions = findViewById(R.id.account_transactions);
         LinearLayout btnStockCount = findViewById(R.id.btn_stock_count);
+
 
         forTransactions.setOnClickListener(v -> {
             Intent intent = new Intent(this, AccountTransactionsActivity.class);

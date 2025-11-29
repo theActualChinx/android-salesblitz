@@ -204,7 +204,8 @@ public class CashbookEntity implements BaseColumns {
                 "JOIN " + PaymentMethodEntity.TABLE_NAME + " pm ON cb." + COLUMN_PAYMENT_METHOD_ID + " = pm." + _ID + " " +
                 "JOIN " + CustomerVisitEntity.TABLE_NAME + " cv ON cb." + COLUMN_VISIT_ID + " = cv." + _ID + " " +
                 "JOIN " + CustomerEntity.TABLE_NAME + " c ON cv." + CustomerVisitEntity.COLUMN_CUSTOMER_ID + " = c." + _ID + " " +
-                "WHERE cb." + COLUMN_SYNCED + " = 0 OR cb." + COLUMN_SYNCED + " IS NULL";
+                "JOIN " + InvoiceEntity.TABLE_NAME + " i ON cb." + COLUMN_INVOICE_ID + " = i." + _ID + " " +
+                "WHERE cb." + COLUMN_SYNCED + " = 0 OR cb." + COLUMN_SYNCED + " IS NULL AND i." + InvoiceEntity.COLUMN_SYNCED + " = 1";
 
         Cursor cursor = db.rawQuery(sql, null);
         List<CashbookEntry> cashbookEntries = new ArrayList<>();

@@ -64,9 +64,9 @@ public class BlitzService {
                             customer.getString("name"),
                             customer.getString("customerCategory"),
                             customer.getString("phoneNumber"),
-                            customer.getString("geolocation"),
+                            customer.getString("geoLocation"),
                             (customer.getLong("creTime")),
-                            customer.getDouble("creditLimit"),
+                            customer.getDouble("credit"),
                             customer.getDouble("balance")
                     );
                 }

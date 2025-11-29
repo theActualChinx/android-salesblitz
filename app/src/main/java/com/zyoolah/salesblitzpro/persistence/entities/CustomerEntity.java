@@ -303,6 +303,10 @@ public class CustomerEntity implements BaseColumns {
         return customers;
     }
 
+    public void clearAll() {
+        db.delete(TABLE_NAME, null, null);
+    }
+
     /**
      * Updates a customer record to mark it as synced
      * @param customerId The ID of the customer to mark as synced

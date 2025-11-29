@@ -157,12 +157,25 @@ public class BlitzEntity implements BaseColumns {
      * @return true if blitz was successfully completed, false otherwise
      */
     public boolean completeBlitz(String blitzId) {
+
         ContentValues values = new ContentValues();
         values.put(COLUMN_END_TIME, System.currentTimeMillis() / 1000);
         values.put(COLUMN_COMPLETED, 1); // true
 
         int rowsAffected = db.update(TABLE_NAME, values, _ID + " = ?", new String[]{blitzId});
-        return rowsAffected > 0;
+
+        new CustomerEntity(db).clearAll();
+        new CustomerVisitEntity(db).clearAll();
+        new InvoiceEntity(db).clearAll();
+        new InvoiceLineEntity(db).clearAll();
+        new PaymentMethodEntity(db).clearAll();
+        new StockMovementEntity(db).clearAll();
+
+        boolean cleared = rowsAffected > 0;;
+        if (cleared) {
+            this.db.delete(TABLE_NAME, null, null);
+        }
+        return cleared;
     }
 
     public static class Blitz {

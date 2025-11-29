@@ -5,6 +5,8 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.provider.BaseColumns;
 
+import com.zyoolah.salesblitzpro.services.StockMovementService;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -102,7 +104,8 @@ public class InvoiceLineEntity implements BaseColumns {
     }
 
     public void deleteByInvoice(String invoice) {
-        db.delete(TABLE_NAME, _ID + " = ?", new String[]{invoice.toString()});
+        System.out.println("Invoice number is : " + invoice);
+        db.delete(TABLE_NAME, COLUMN_INVOICE_ID + " = ?", new String[]{invoice.toString()});
     }
 
     public void deleteById(String id) {
@@ -160,7 +163,7 @@ public class InvoiceLineEntity implements BaseColumns {
                 "p." + ProductEntity.COLUMN_NAME + " AS product_name " +
                 "FROM " + TABLE_NAME + " il " +
                 "JOIN " + ProductEntity.TABLE_NAME + " p ON il." + COLUMN_PRODUCT_ID + " = p." + _ID + " " +
-                "WHERE il." + COLUMN_SYNCED + " = 0 OR il." + COLUMN_SYNCED + " IS NULL";
+                "JOIN " + InvoiceEntity.TABLE_NAME + " i ON il." + COLUMN_INVOICE_ID + " = i." + _ID + " ";
 
         Cursor cursor = db.rawQuery(sql, null);
         List<InvoiceLine> invoiceLines = new ArrayList<>();
@@ -208,6 +211,17 @@ public class InvoiceLineEntity implements BaseColumns {
         return rowsAffected > 0;
     }
 
+    public int getCountUnsyncedInvoiceLines() {
+        String sql = "SELECT COUNT(*) FROM " + TABLE_NAME + " WHERE " + COLUMN_SYNCED + " = 0";
+        Cursor cursor = db.rawQuery(sql, null);
+        int count = 0;
+        if (cursor.moveToFirst()) {
+            count = cursor.getInt(0);
+        }
+        cursor.close();
+        return count;
+    }
+
     public List<InvoiceLine> getAllInvoiceLines() {
         String sql = "SELECT il." + _ID + ", " +
                 "il." + COLUMN_INVOICE_ID + ", " +
@@ -246,6 +260,99 @@ public class InvoiceLineEntity implements BaseColumns {
         }
         cursor.close();
         return invoiceLines;
+    }
+
+    public List<InvoiceLine> getInvoiceLinesByBlitz(String blitz, UUID product) {
+        String sql = "SELECT il." + _ID + ", " +
+                "il." + COLUMN_INVOICE_ID + ", " +
+                "il." + COLUMN_PRODUCT_ID + ", " +
+                "il." + COLUMN_QUANTITY + ", " +
+                "il." + COLUMN_UNIT_PRICE + ", " +
+                "il." + COLUMN_LINE_PRICE + ", " +
+                "p." + ProductEntity.COLUMN_CODE + " AS product_code, " +
+                "p." + ProductEntity.COLUMN_NAME + " AS product_name, " +
+                "p." + ProductEntity.COLUMN_DESCRIPTION + " AS product_description " +
+                "FROM " + TABLE_NAME + " il " +
+                "JOIN " + ProductEntity.TABLE_NAME + " p ON il." + COLUMN_PRODUCT_ID + " = p." + _ID + " " +
+                "JOIN " + InvoiceEntity.TABLE_NAME + " i ON il." + COLUMN_INVOICE_ID + " = i." + _ID + " " +
+                "WHERE i." + InvoiceEntity.COLUMN_BLITZ_ID + " = ? AND il." + COLUMN_PRODUCT_ID + (product != null ? " = ?" : "");
+
+        Cursor cursor;
+        if (product != null) {
+            cursor = db.rawQuery(sql, new String[]{blitz, product.toString()});
+        } else {
+            cursor = db.rawQuery(sql, new String[]{blitz});
+        }
+
+        List<InvoiceLine> invoiceLines = new ArrayList<>();
+
+        if (cursor.moveToFirst()) {
+            do {
+                String id = cursor.getString(cursor.getColumnIndex(_ID));
+                String invoiceId = cursor.getString(cursor.getColumnIndex(COLUMN_INVOICE_ID));
+                String productId = cursor.getString(cursor.getColumnIndex(COLUMN_PRODUCT_ID));
+                Double quantity = cursor.getDouble(cursor.getColumnIndex(COLUMN_QUANTITY));
+                Double unitPrice = cursor.getDouble(cursor.getColumnIndex(COLUMN_UNIT_PRICE));
+                Double linePrice = cursor.getDouble(cursor.getColumnIndex(COLUMN_LINE_PRICE));
+
+                // Get referenced entity information
+                String productCode = cursor.getString(cursor.getColumnIndex("product_code"));
+                String productName = cursor.getString(cursor.getColumnIndex("product_name"));
+                String productDescription = cursor.getString(cursor.getColumnIndex("product_description"));
+
+                // Create simplified product object with minimal information
+                ProductEntity.Product prod = new ProductEntity.Product(UUID.fromString(productId), productCode, productName, productDescription);
+                invoiceLines.add(new InvoiceLine(id, invoiceId, prod, quantity, unitPrice, linePrice));
+            } while (cursor.moveToNext());
+        }
+        cursor.close();
+        return invoiceLines;
+    }
+
+    public List<InvoiceLine> getInvoiceLinesByBlitz(String blitz) {
+        String sql = "SELECT il." + _ID + ", " +
+                "il." + COLUMN_INVOICE_ID + ", " +
+                "il." + COLUMN_PRODUCT_ID + ", " +
+                "il." + COLUMN_QUANTITY + ", " +
+                "il." + COLUMN_UNIT_PRICE + ", " +
+                "il." + COLUMN_LINE_PRICE + ", " +
+                "p." + ProductEntity.COLUMN_CODE + " AS product_code, " +
+                "p." + ProductEntity.COLUMN_NAME + " AS product_name, " +
+                "p." + ProductEntity.COLUMN_DESCRIPTION + " AS product_description " +
+                "FROM " + TABLE_NAME + " il " +
+                "JOIN " + ProductEntity.TABLE_NAME + " p ON il." + COLUMN_PRODUCT_ID + " = p." + _ID + " " +
+                "JOIN " + InvoiceEntity.TABLE_NAME + " i ON il." + COLUMN_INVOICE_ID + " = i." + _ID + " " +
+                "WHERE i." + InvoiceEntity.COLUMN_BLITZ_ID + " = ?";
+
+        Cursor cursor = db.rawQuery(sql, new String[]{blitz});
+
+        List<InvoiceLine> invoiceLines = new ArrayList<>();
+
+        if (cursor.moveToFirst()) {
+            do {
+                String id = cursor.getString(cursor.getColumnIndex(_ID));
+                String invoiceId = cursor.getString(cursor.getColumnIndex(COLUMN_INVOICE_ID));
+                String productId = cursor.getString(cursor.getColumnIndex(COLUMN_PRODUCT_ID));
+                Double quantity = cursor.getDouble(cursor.getColumnIndex(COLUMN_QUANTITY));
+                Double unitPrice = cursor.getDouble(cursor.getColumnIndex(COLUMN_UNIT_PRICE));
+                Double linePrice = cursor.getDouble(cursor.getColumnIndex(COLUMN_LINE_PRICE));
+
+                // Get referenced entity information
+                String productCode = cursor.getString(cursor.getColumnIndex("product_code"));
+                String productName = cursor.getString(cursor.getColumnIndex("product_name"));
+                String productDescription = cursor.getString(cursor.getColumnIndex("product_description"));
+
+                // Create simplified product object with minimal information
+                ProductEntity.Product prod = new ProductEntity.Product(UUID.fromString(productId), productCode, productName, productDescription);
+                invoiceLines.add(new InvoiceLine(id, invoiceId, prod, quantity, unitPrice, linePrice));
+            } while (cursor.moveToNext());
+        }
+        cursor.close();
+        return invoiceLines;
+    }
+
+    public void clearAll() {
+        db.delete(TABLE_NAME, COLUMN_SYNCED + " = ?", new String[]{"1"});
     }
 
     public static class InvoiceLine {

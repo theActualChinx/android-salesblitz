@@ -20,14 +20,21 @@ import com.zyoolah.salesblitzpro.R;
 import com.zyoolah.salesblitzpro.activities.TransactionCompletedActivity;
 import com.zyoolah.salesblitzpro.persistence.dtos.IdNameDTO;
 import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.CustomerVisitEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceLineEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.PaymentMethodEntity;
 import com.zyoolah.salesblitzpro.services.CashbookService;
 import com.zyoolah.salesblitzpro.services.DBService;
+import com.zyoolah.salesblitzpro.services.InvoicingService;
+import com.zyoolah.salesblitzpro.services.PrintService;
 
 import java.text.DecimalFormat;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 public class PaymentBox extends LinearLayout {
@@ -69,14 +76,31 @@ public class PaymentBox extends LinearLayout {
         paymentReceivedButton.setOnClickListener(v -> {
             this.setEnabled(false);
             try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
+                InvoiceEntity.Invoice invoice = new InvoiceEntity(db).getCurrentInvoice();
                 DecimalFormat decimalFormat = new DecimalFormat("#,##0.00");
                 String amount = amountEditText.getText().toString();
                 amount = amount.replace(",", ".").replace(" ", "");
                 Log.d("PaymentBox", "Processing payment of amount: " + amount);
-                new CashbookService(ctx).receiveCash(new InvoiceEntity(db).getCurrentInvoice().getId(),
+                new CashbookService(ctx).receiveCash(invoice.getId(),
                         paymentMethodSpinner.getSelectedItem().toString(),
                         Double.parseDouble(decimalFormat.format(Double.parseDouble(amount))));
                 Toast.makeText(ctx, "Payment processed successfully", Toast.LENGTH_SHORT).show();
+
+                List<InvoiceLineEntity.InvoiceLine> invoiceLines = new InvoiceLineEntity(db).getInvoiceLinesByInvoice(invoice.getId());
+                CustomerVisitEntity.CustomerVisit visit = new CustomerVisitEntity(db).getActiveVisit();
+                CustomerEntity.Customer customer = new CustomerEntity(db).getCustomerById(visit.getCustomer().getId());
+
+                List<PrintService.PrintLineDTO> lines = invoiceLines.stream().map(a -> {
+                    return new PrintService.PrintLineDTO(a.getProduct().getName(), a.getProduct().getCode(), a.getQuantity(), a.getUnitPrice());
+                }).collect(Collectors.toList());
+
+                new PrintService(context).printHeader("INVOICE", "Customer's Copy", visit.getCustomer().getName() + " - " + customer.getPhoneNumber(), invoice.getCurrency().getName(), invoice.getId().substring(invoice.getId().length() / 2));
+                new PrintService(context).printLines(lines);
+                new PrintService(context).printTotal("Invoice Total", invoice.getCurrency().getSymbol() + new DecimalFormat("0.00").format(invoiceLines.stream().mapToDouble(a -> a.getLinePrice()).sum()));
+                new PrintService(context).printFooter("Thank you for your business", "Contact us on +263 8677 010 302 ", "Powered by SalesBlitz Pro");
+
+                new InvoicingService(context).finalizeInvoice(invoice.getId());
+
                 paymentReceived();
             } catch (Exception exc) {
                 exc.printStackTrace();
@@ -89,8 +113,7 @@ public class PaymentBox extends LinearLayout {
 
         try (SQLiteDatabase db = new DBService(ctx).getReadableDatabase()) {
             List<IdNameDTO> paymentMethods = new PaymentMethodEntity(db).getAllPaymentMethods();
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_item,
-                    paymentMethods.stream().map(IdNameDTO::getName).collect(Collectors.toList()));
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_item, paymentMethods.stream().map(IdNameDTO::getName).collect(Collectors.toList()));
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             paymentMethodSpinner.setAdapter(adapter);
 

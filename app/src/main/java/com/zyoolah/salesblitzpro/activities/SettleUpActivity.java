@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.os.Handler;
+import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
@@ -20,15 +21,21 @@ import com.zyoolah.salesblitzpro.R;
 import com.zyoolah.salesblitzpro.adapters.GenericListAdapter;
 import com.zyoolah.salesblitzpro.persistence.dtos.GenericListItemDTO;
 import com.zyoolah.salesblitzpro.persistence.dtos.IdNameDTO;
+import com.zyoolah.salesblitzpro.persistence.dtos.SellerDTO;
 import com.zyoolah.salesblitzpro.persistence.entities.BlitzEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CompanyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CurrencyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.CustomerVisitEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceLineEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.ProductEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.SellerEntity;
 import com.zyoolah.salesblitzpro.services.DBService;
 import com.zyoolah.salesblitzpro.services.HttpService;
+import com.zyoolah.salesblitzpro.services.PrintService;
+import com.zyoolah.salesblitzpro.utils.SunmiPrintHelper;
 import com.zyoolah.salesblitzpro.views.TopHeaderLayout;
 
 import org.json.JSONObject;
@@ -89,12 +96,57 @@ public class SettleUpActivity extends AppCompatActivity {
                             String response = new HttpService().postRequestFuture("endBlitz", map).get();
                             JSONObject obj = new JSONObject(response);
                             if (obj.getBoolean("response")) {
-                                new BlitzEntity(db).completeBlitz(new BlitzEntity(db).getCurrentBlitz().getId());
                                 this.handler.post(() -> {
                                     Intent intent = new Intent(this, RestingActivity.class);
                                     startActivity(intent);
                                     finish();
                                     Toast.makeText(this, "Blitz has been ended successfully!", Toast.LENGTH_LONG).show();
+
+                                    try (SQLiteDatabase db2 = new DBService(this).getWritableDatabase()) {
+
+                                        /// Print the cash up report
+                                        PrintService serv = new PrintService(this);
+                                        SellerDTO seller = new SellerEntity(db2).getSeller();
+                                        serv.printHeader("Cash Up Report", seller.getName(), "Customer Code " + seller.getCode(), "Balance : " + seller.getBalance(), null);
+
+                                        List<IdNameDTO> currencies = new CurrencyEntity(db2).getAllCurrencies();
+                                        for (IdNameDTO currency : currencies) {
+                                            double amount = new InvoiceEntity(db2).getInvoiceByBlitz(new BlitzEntity(db2).getCurrentBlitz().getId())
+                                                    .stream()
+                                                    .filter(a -> a.getCurrency().getId().equals(currency.getId()))
+                                                    .mapToDouble(a -> {
+                                                        return new InvoiceLineEntity(db2).getInvoiceLinesByInvoice(a.getId())
+                                                                .stream()
+                                                                .mapToDouble(InvoiceLineEntity.InvoiceLine::getLinePrice)
+                                                                .sum();
+                                                    }).sum();
+                                            new PrintService(this).printLine(currency.getName(), "$" + new DecimalFormat("0.00").format(amount));
+                                        }
+
+                                        SunmiPrintHelper.getInstance().print3Line();
+
+                                        BlitzEntity.Blitz blitz = new BlitzEntity(db2).getCurrentBlitz();
+                                        serv.printHeader("End of Day Report", "Seller : " + seller.getName(), "Customer Code " + seller.getCode(), "Blitz : " + blitz.getChannel() + " - " + blitz.getRoute(), null);
+                                        /// here
+                                        for (IdNameDTO product : new ProductEntity(db2).getAllProducts()) {
+                                            double sum = new InvoiceLineEntity(db2).getInvoiceLinesByBlitz(blitz.getId(), product.getId())
+                                                    .stream()
+                                                    .mapToDouble(InvoiceLineEntity.InvoiceLine::getLinePrice)
+                                                    .sum();
+                                            double count = new InvoiceLineEntity(db2).getInvoiceLinesByBlitz(blitz.getId(), product.getId())
+                                                    .stream()
+                                                    .mapToDouble(InvoiceLineEntity.InvoiceLine::getQuantity)
+                                                    .sum();
+                                            if (sum > 0) {
+                                                ProductEntity.Product prod = new ProductEntity(db2).getProductItemById(product.getId() + "");
+                                                serv.printLine(prod.getCode() + " x " + count, "$" + new DecimalFormat("0.00").format(sum));
+                                            }
+                                        }
+
+                                        new BlitzEntity(db2).completeBlitz(new BlitzEntity(db2).getCurrentBlitz().getId());
+                                        SunmiPrintHelper.getInstance().print3Line();
+                                    }
+
                                 });
                             } else {
                                 Toast.makeText(this, "Error ending blitz : " + obj.getString("message"), Toast.LENGTH_LONG).show();
@@ -103,7 +155,7 @@ public class SettleUpActivity extends AppCompatActivity {
                             // end the blitz and then go to the RestActivity
 
                         } catch (Exception exc) {
-
+                            exc.printStackTrace();
                         }
                     });
                 });
@@ -139,11 +191,14 @@ public class SettleUpActivity extends AppCompatActivity {
     public boolean checkUnsyncedRecords() {
         try (SQLiteDatabase db = new DBService(this).getReadableDatabase()) {
             boolean customersExist = !new CustomerEntity(db).fetchUnsynced().isEmpty();
-            boolean customerVisitsExist = !new CustomerEntity(db).fetchUnsynced().isEmpty();
-            boolean invoicesExist = !new InvoiceEntity(db).getUnsyncedInvoices().isEmpty();
-            boolean invoiceLinesExist = !new InvoiceLineEntity(db).getUnsyncedInvoiceLines().isEmpty();
+            Log.i("Unsynced", "Customers exist: " + customersExist);
+            boolean customerVisitsExist = new CustomerVisitEntity(db).getUnsyncedVisitCount() > 0;
+            Log.i("Unsynced", "Customer visits exist: " + customerVisitsExist);
+            boolean invoiceLinesExist = new InvoiceLineEntity(db).getCountUnsyncedInvoiceLines() > 0;
+            Log.i("Unsynced", "Invoice lines exist: " + invoiceLinesExist);
             boolean cashbookLinesExist = !new CashbookEntity(db).getUnsyncedCashbookEntries().isEmpty();
-            return customersExist || customerVisitsExist || invoicesExist ||invoiceLinesExist || cashbookLinesExist;
+            Log.i("Unsynced", "Cashbook lines exist: " + cashbookLinesExist);
+            return customersExist || customerVisitsExist ||invoiceLinesExist || cashbookLinesExist;
         } catch (Exception exc) {
             exc.printStackTrace();
             return true;

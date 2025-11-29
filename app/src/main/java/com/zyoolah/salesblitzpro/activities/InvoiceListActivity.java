@@ -67,7 +67,7 @@ public class InvoiceListActivity extends AppCompatActivity {
             allInvoices = new InvoiceEntity(db).getInvoiceByBlitz(new BlitzEntity(db).getCurrentBlitz().getId()).stream().map(invoice -> {
                 CustomerVisitEntity.CustomerVisit visit = new CustomerVisitEntity(db).getCustomerVisitById(invoice.getVisitId());
                 return new GenericListItemDTO(
-                        R.drawable.chart, // Replace with actual invoice icon
+                        R.drawable.chart,
                         visit.getCustomer().getName(),
                         "Currency: " + invoice.getCurrency().getName() + "\nDate: " + visit.getStartTimeAsDate().toString().split("GMT")[0],
                         invoice.getCurrency().getSymbol() + new DecimalFormat("0.00").format(
