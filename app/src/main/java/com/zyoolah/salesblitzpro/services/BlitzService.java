@@ -6,12 +6,14 @@ import android.database.sqlite.SQLiteDatabase;
 import com.zyoolah.salesblitzpro.persistence.dtos.CompanyDTO;
 import com.zyoolah.salesblitzpro.persistence.dtos.SellerDTO;
 import com.zyoolah.salesblitzpro.persistence.entities.BlitzEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CompanyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CurrencyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerCategoryEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.PaymentMethodEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.ProductEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.ReturnableEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.SellerEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.StockMovementEntity;
 
@@ -58,7 +60,8 @@ public class BlitzService {
                 JSONArray customers = data.getJSONArray("customers");
                 for (int i = 0; i < customers.length(); i++) {
                     JSONObject customer = customers.getJSONObject(i);
-                    new CustomerEntity(db).insertCustomer(
+                    CustomerEntity cust = new CustomerEntity(db);
+                    cust.insertCustomer(
                             customer.getString("id"),
                             data.getString("id"),
                             customer.getString("name"),
@@ -69,6 +72,7 @@ public class BlitzService {
                             customer.getDouble("credit"),
                             customer.getDouble("balance")
                     );
+                    cust.markAsSynced(customer.getString("id"));
                 }
 
                 JSONArray currencies = data.getJSONArray("currencies");
@@ -116,6 +120,27 @@ public class BlitzService {
                         null,
                         product.getDouble("quantity"),
                         product.getString("id")
+                    );
+                }
+
+                JSONArray returnables = data.getJSONArray("returnables");
+                for (int i = 0; i < returnables.length(); i++) {
+                    JSONObject returnable = returnables.getJSONObject(i);
+                    new ReturnableEntity(db).insertReturnable(
+                            returnable.getString("id"),
+                            returnable.getString("value"),
+                            returnable.getString("name")
+                    );
+                }
+
+                JSONArray cashbooks = data.getJSONArray("cashbooks");
+                for (int i = 0; i < cashbooks.length(); i++) {
+                    JSONObject cashbook = cashbooks.getJSONObject(i);
+                    new CashbookEntity(db).insertCashbook(
+                            cashbook.getString("id"),
+                            cashbook.getString("name"),
+                            cashbook.getString("currency"),
+                            cashbook.getString("paymentMethod")
                     );
                 }
 

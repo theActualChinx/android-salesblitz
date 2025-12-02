@@ -19,30 +19,26 @@ import androidx.annotation.Nullable;
 import com.zyoolah.salesblitzpro.R;
 import com.zyoolah.salesblitzpro.activities.TransactionCompletedActivity;
 import com.zyoolah.salesblitzpro.persistence.dtos.IdNameDTO;
-import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerVisitEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceLineEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.PaymentMethodEntity;
-import com.zyoolah.salesblitzpro.services.CashbookService;
+import com.zyoolah.salesblitzpro.services.PaymentService;
 import com.zyoolah.salesblitzpro.services.DBService;
 import com.zyoolah.salesblitzpro.services.InvoicingService;
 import com.zyoolah.salesblitzpro.services.PrintService;
 
 import java.text.DecimalFormat;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 public class PaymentBox extends LinearLayout {
 
-    Spinner paymentMethodSpinner;
-    EditText amountEditText;
+    EditText amountEditText, paymentMethodEditText;
     LinearLayout paymentReceivedButton;
     Context context;
+    String invoice;
 
     public PaymentBox(Context context) {
         super(context);
@@ -64,26 +60,24 @@ public class PaymentBox extends LinearLayout {
         init(context);
     }
 
-    private void init(Context ctx) {
+    private void init(Context ctx, String theInvoice) {
         this.context = ctx;
         View view = LayoutInflater.from(ctx).inflate(R.layout.payment_box, this, true);
-        paymentMethodSpinner = view.findViewById(R.id.payment_method_spinner);
+        paymentMethodEditText = view.findViewById(R.id.payment_method_edittext);
         amountEditText = view.findViewById(R.id.amount);
         paymentReceivedButton = view.findViewById(R.id.payment_received_button);
-
-        amountEditText.setEnabled(false);
 
         paymentReceivedButton.setOnClickListener(v -> {
             this.setEnabled(false);
             try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
+
                 InvoiceEntity.Invoice invoice = new InvoiceEntity(db).getCurrentInvoice();
                 DecimalFormat decimalFormat = new DecimalFormat("#,##0.00");
                 String amount = amountEditText.getText().toString();
                 amount = amount.replace(",", ".").replace(" ", "");
                 Log.d("PaymentBox", "Processing payment of amount: " + amount);
-                new CashbookService(ctx).receiveCash(invoice.getId(),
-                        paymentMethodSpinner.getSelectedItem().toString(),
-                        Double.parseDouble(decimalFormat.format(Double.parseDouble(amount))));
+
+                new PaymentService(ctx).receivePayment(invoice.getId(), invoice.getCashbook().getId(), Double.parseDouble(decimalFormat.format(Double.parseDouble(amount))));
                 Toast.makeText(ctx, "Payment processed successfully", Toast.LENGTH_SHORT).show();
 
                 List<InvoiceLineEntity.InvoiceLine> invoiceLines = new InvoiceLineEntity(db).getInvoiceLinesByInvoice(invoice.getId());
@@ -98,10 +92,9 @@ public class PaymentBox extends LinearLayout {
                 new PrintService(context).printLines(lines);
                 new PrintService(context).printTotal("Invoice Total", invoice.getCurrency().getSymbol() + new DecimalFormat("0.00").format(invoiceLines.stream().mapToDouble(a -> a.getLinePrice()).sum()));
                 new PrintService(context).printFooter("Thank you for your business", "Contact us on +263 8677 010 302 ", "Powered by SalesBlitz Pro");
-
                 new InvoicingService(context).finalizeInvoice(invoice.getId());
-
                 paymentReceived();
+
             } catch (Exception exc) {
                 exc.printStackTrace();
                 ((Activity) ctx).runOnUiThread(() -> {
@@ -112,16 +105,14 @@ public class PaymentBox extends LinearLayout {
         });
 
         try (SQLiteDatabase db = new DBService(ctx).getReadableDatabase()) {
-            List<IdNameDTO> paymentMethods = new PaymentMethodEntity(db).getAllPaymentMethods();
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_item, paymentMethods.stream().map(IdNameDTO::getName).collect(Collectors.toList()));
-            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            paymentMethodSpinner.setAdapter(adapter);
+
+            InvoiceEntity.Invoice invoice = new InvoiceEntity(db).getInvoiceById(theInvoice);
+            this.paymentMethodEditText.setText(invoice.getCashbook().getPaymentMethodName());
 
             DecimalFormat decimalFormat = new DecimalFormat("#,##0.00");
-            InvoiceEntity.Invoice invoice = new InvoiceEntity(db).getCurrentInvoice();
-            double total = new InvoiceLineEntity(db).getInvoiceLinesByInvoice(invoice.getId()).stream().mapToDouble(InvoiceLineEntity.InvoiceLine::getLinePrice).sum();
+            double outstanding = new PaymentService(context).getInvoiceOutstandingAmount(theInvoice);
             amountEditText.setEnabled(false);
-            amountEditText.setText(decimalFormat.format(total));
+            amountEditText.setText(decimalFormat.format(outstanding));
 
         } catch (Exception ignored) {
             ((Activity) ctx).runOnUiThread(() -> {

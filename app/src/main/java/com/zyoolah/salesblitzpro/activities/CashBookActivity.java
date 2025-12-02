@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Spinner;
-import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -20,12 +19,11 @@ import com.zyoolah.salesblitzpro.adapters.GenericListAdapter;
 import com.zyoolah.salesblitzpro.persistence.dtos.GenericListItemDTO;
 import com.zyoolah.salesblitzpro.persistence.dtos.IdNameDTO;
 import com.zyoolah.salesblitzpro.persistence.entities.BlitzEntity;
-import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.PaymentEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CurrencyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerVisitEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.InvoiceLineEntity;
-import com.zyoolah.salesblitzpro.persistence.entities.StockMovementEntity;
 import com.zyoolah.salesblitzpro.services.DBService;
 import com.zyoolah.salesblitzpro.views.TopHeaderLayout;
 
@@ -73,7 +71,7 @@ public class CashBookActivity extends AppCompatActivity {
             ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, currencies.stream().map(IdNameDTO::getName).toArray(String[]::new));
             currencyFilter.setAdapter(spinnerAdapter);
 
-            this.allTransactions = this.filteredTransactions = new CashbookEntity(db).getCashbookEntriesByBlitz(new BlitzEntity(db).getCurrentBlitz().getId()).stream().map(a -> {
+            this.allTransactions = this.filteredTransactions = new PaymentEntity(db).getPaymentsByBlitz(new BlitzEntity(db).getCurrentBlitz().getId()).stream().map(a -> {
                 return new GenericListItemDTO(R.drawable.coins, a.getVisit().getCustomerName(), "Payment Method : " + a.getPaymentMethod().getName(), decimalFormat.format(a.getAmount()));
             }).collect(Collectors.toList());
         }

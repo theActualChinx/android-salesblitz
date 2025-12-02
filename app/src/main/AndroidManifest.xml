@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <queries>
-        <package android:name="woyou.aidlservice.jiuiv5"/>
+        <package android:name="woyou.aidlservice.jiuiv5" />
     </queries>
 
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -22,11 +22,20 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SalesBlitzPro">
+        android:theme="@style/Theme.SalesBlitzPro"
+        android:usesCleartextTraffic="true">
+        <activity
+            android:name=".activities.CustomerTransactionsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activities.ReturnablePickUpActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activities.InvoicingReturnablesDropOffActivity"
+            android:exported="false" />
         <activity
             android:name=".activities.ReceiptViewActivity"
             android:exported="false" />
@@ -60,9 +69,13 @@
             android:exported="false"
             android:windowSoftInputMode="stateHidden|adjustPan" />
         <activity
+            android:name=".activities.InvoiceReturnablesActivity"
+            android:exported="false"
+            android:windowSoftInputMode="stateHidden|adjustPan" />
+        <activity
             android:name=".activities.CustomerViewActivity"
             android:exported="false"
-            android:windowSoftInputMode="stateHidden|adjustPan"></activity>
+            android:windowSoftInputMode="stateHidden|adjustPan" />
         <activity
             android:name=".activities.CustomerVisitActivity"
             android:exported="false"
@@ -97,6 +110,7 @@
             android:windowSoftInputMode="stateHidden|adjustPan">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
+
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>

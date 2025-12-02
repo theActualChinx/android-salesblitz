@@ -112,6 +112,7 @@ public class CustomerVisitActivity extends AppCompatActivity implements SBLocati
                     Intent intent = new Intent(this, CustomerViewActivity.class);
                     startActivity(intent);
                     finish();
+
                 } else {
                     handler.post(() -> {
                         v.setEnabled(true);

@@ -23,7 +23,7 @@ import com.zyoolah.salesblitzpro.persistence.dtos.GenericListItemDTO;
 import com.zyoolah.salesblitzpro.persistence.dtos.IdNameDTO;
 import com.zyoolah.salesblitzpro.persistence.dtos.SellerDTO;
 import com.zyoolah.salesblitzpro.persistence.entities.BlitzEntity;
-import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.PaymentEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CompanyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CurrencyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity;
@@ -142,18 +142,15 @@ public class SettleUpActivity extends AppCompatActivity {
                                                 serv.printLine(prod.getCode() + " x " + count, "$" + new DecimalFormat("0.00").format(sum));
                                             }
                                         }
-
                                         new BlitzEntity(db2).completeBlitz(new BlitzEntity(db2).getCurrentBlitz().getId());
                                         SunmiPrintHelper.getInstance().print3Line();
                                     }
-
                                 });
                             } else {
                                 Toast.makeText(this, "Error ending blitz : " + obj.getString("message"), Toast.LENGTH_LONG).show();
                             }
                             alertDialog.dismiss();
                             // end the blitz and then go to the RestActivity
-
                         } catch (Exception exc) {
                             exc.printStackTrace();
                         }
@@ -196,7 +193,7 @@ public class SettleUpActivity extends AppCompatActivity {
             Log.i("Unsynced", "Customer visits exist: " + customerVisitsExist);
             boolean invoiceLinesExist = new InvoiceLineEntity(db).getCountUnsyncedInvoiceLines() > 0;
             Log.i("Unsynced", "Invoice lines exist: " + invoiceLinesExist);
-            boolean cashbookLinesExist = !new CashbookEntity(db).getUnsyncedCashbookEntries().isEmpty();
+            boolean cashbookLinesExist = !new PaymentEntity(db).getUnsyncedPayments().isEmpty();
             Log.i("Unsynced", "Cashbook lines exist: " + cashbookLinesExist);
             return customersExist || customerVisitsExist ||invoiceLinesExist || cashbookLinesExist;
         } catch (Exception exc) {

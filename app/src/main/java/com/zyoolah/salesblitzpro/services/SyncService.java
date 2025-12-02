@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
 
 import com.zyoolah.salesblitzpro.persistence.entities.BlitzEntity;
-import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.PaymentEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CompanyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerVisitEntity;
@@ -417,23 +417,23 @@ public class SyncService {
         Log.i("SyncingTask", "▶ Syncing cashbook entries...");
         return () -> {
             try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
-                CashbookEntity cashbookEntity = new CashbookEntity(db);
+                PaymentEntity paymentEntity = new PaymentEntity(db);
 
                 // Get all unsynced cashbook entries
-                List<CashbookEntity.CashbookEntry> unsyncedEntries = cashbookEntity.getUnsyncedCashbookEntries();
+                List<com.zyoolah.salesblitzpro.persistence.dtos.PaymentDTO> unsyncedEntries = paymentEntity.getUnsyncedPayments();
 
                 if (!unsyncedEntries.isEmpty()) {
                     Log.i("SyncingTask", "Found " + unsyncedEntries.size() + " unsynced cashbook entries");
 
                     // Create JSON array with cashbook entry data
                     JSONArray entriesArray = new JSONArray();
-                    for (CashbookEntity.CashbookEntry entry : unsyncedEntries) {
+                    for (com.zyoolah.salesblitzpro.persistence.dtos.PaymentDTO entry : unsyncedEntries) {
                         JSONObject entryJson = new JSONObject();
                         entryJson.put("id", entry.getId());
                         if (entry.getInvoiceId() != null) {
                             entryJson.put("invoice", entry.getInvoiceId());
                         }
-                        entryJson.put("paymentMethod", entry.getPaymentMethod().getId());
+                        entryJson.put("cashbook", entry.getCashbookId());
                         entryJson.put("amount", entry.getAmount());
                         if (entry.getPercentageOfInvoice() != null) {
                             entryJson.put("percentageOfInvoice", entry.getPercentageOfInvoice());
@@ -458,7 +458,7 @@ public class SyncService {
                         JSONArray syncedIds = responseObj.getJSONArray("data");
                         for (int i = 0; i < syncedIds.length(); i++) {
                             String entryId = syncedIds.getString(i);
-                            cashbookEntity.markAsSynced(entryId);
+                            paymentEntity.markAsSynced(entryId);
                             Log.i("SyncingTask", "Marked cashbook entry " + entryId + " as synced");
                         }
                     }

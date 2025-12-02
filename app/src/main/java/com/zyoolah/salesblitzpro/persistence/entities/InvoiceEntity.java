@@ -5,20 +5,22 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.provider.BaseColumns;
 
+import com.zyoolah.salesblitzpro.persistence.dtos.CashbookDTO;
+
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 public class InvoiceEntity implements BaseColumns {
 
     public static final String TABLE_NAME = "invoices";
     public static final String COLUMN_BLITZ_ID = "blitz_id";
     public static final String COLUMN_VISIT_ID = "visit_id";
-    public static final String COLUMN_CURRENCY_ID = "currency_id";
+    public static final String COLUMN_CASH_BOOK_ID = "cashbook_id";
     public static final String COLUMN_PRINTED = "printed";
     public static final String COLUMN_TOTAL = "total";
     public static final String COLUMN_COMPLETED = "completed";
     public static final String COLUMN_CANCELLED = "cancelled";
+    public static final String COLUMN_FULLY_PAID = "fully_paid";
     public static final String COLUMN_SYNCED = "synced";
     public static final String COLUMN_SYNCED_TIME = "synced_time";
 
@@ -33,19 +35,20 @@ public class InvoiceEntity implements BaseColumns {
                 _ID + " TEXT PRIMARY KEY, " +
                 COLUMN_BLITZ_ID + " TEXT NOT NULL, " +
                 COLUMN_VISIT_ID + " TEXT NOT NULL, " +
-                COLUMN_CURRENCY_ID + " TEXT NOT NULL, " +
+                COLUMN_CASH_BOOK_ID + " TEXT NOT NULL, " +
                 COLUMN_PRINTED + " INTEGER, " +
                 COLUMN_TOTAL + " REAL NOT NULL, " +
                 COLUMN_COMPLETED + " INTEGER DEFAULT 0, " +
                 COLUMN_CANCELLED + " INTEGER DEFAULT 0, " +
+                COLUMN_FULLY_PAID + " INTEGER DEFAULT 0, " +
                 COLUMN_SYNCED + " INTEGER DEFAULT 0, " +
                 COLUMN_SYNCED_TIME + " INTEGER, " +
                 "FOREIGN KEY (" + COLUMN_BLITZ_ID + ") REFERENCES " +
                 BlitzEntity.TABLE_NAME + "(" + _ID + "), " +
                 "FOREIGN KEY (" + COLUMN_VISIT_ID + ") REFERENCES " +
                 CustomerVisitEntity.TABLE_NAME + "(" + _ID + "), " +
-                "FOREIGN KEY (" + COLUMN_CURRENCY_ID + ") REFERENCES " +
-                CurrencyEntity.TABLE_NAME + "(" + _ID + ")" +
+                "FOREIGN KEY (" + COLUMN_CASH_BOOK_ID + ") REFERENCES " +
+                CashbookEntity.TABLE_NAME + "(" + _ID + ")" +
                 ");";
         db.execSQL(sql);
     }
@@ -55,33 +58,39 @@ public class InvoiceEntity implements BaseColumns {
         db.execSQL(sql);
     }
 
-    public void insertInvoice(String id, String blitzId, String visitId, String currencyId,
-                            Boolean printed, Double total, Boolean completed, Boolean cancelled) {
+    public void insertInvoice(String id, String blitzId, String visitId, String cashbookId,
+                            Boolean printed, Double total, Boolean completed, Boolean cancelled, Boolean fullyPaid) {
         ContentValues values = new ContentValues();
         values.put(_ID, id);
         values.put(COLUMN_BLITZ_ID, blitzId);
         values.put(COLUMN_VISIT_ID, visitId);
-        values.put(COLUMN_CURRENCY_ID, currencyId);
+        values.put(COLUMN_CASH_BOOK_ID, cashbookId);
         values.put(COLUMN_PRINTED, printed != null ? (printed ? 1 : 0) : null);
         values.put(COLUMN_TOTAL, total);
         values.put(COLUMN_COMPLETED, completed != null ? (completed ? 1 : 0) : 0);
         values.put(COLUMN_CANCELLED, cancelled != null ? (cancelled ? 1 : 0) : 0);
+        values.put(COLUMN_FULLY_PAID, fullyPaid != null ? (fullyPaid ? 1 : 0) : 0);
         values.put(COLUMN_SYNCED, 0); // Default to unsynced
         db.insert(TABLE_NAME, null, values);
     }
 
-    public void insertInvoice(String id, String blitzId, String visitId, String currencyId,
+    public void insertInvoice(String id, String blitzId, String visitId, String cashbookId,
+                            Boolean printed, Double total, Boolean completed, Boolean cancelled) {
+        insertInvoice(id, blitzId, visitId, cashbookId, printed, total, completed, cancelled, false);
+    }
+
+    public void insertInvoice(String id, String blitzId, String visitId, String cashbookId,
                             Boolean printed, Double total, Boolean completed) {
-        insertInvoice(id, blitzId, visitId, currencyId, printed, total, completed, false);
+        insertInvoice(id, blitzId, visitId, cashbookId, printed, total, completed, false);
     }
 
-    public void insertInvoice(String id, String blitzId, String visitId, String currencyId,
+    public void insertInvoice(String id, String blitzId, String visitId, String cashbookId,
                             Boolean printed, Double total) {
-        insertInvoice(id, blitzId, visitId, currencyId, printed, total, false, false);
+        insertInvoice(id, blitzId, visitId, cashbookId, printed, total, false, false);
     }
 
-    public void insertInvoice(String id, String blitzId, String visitId, String currencyId) {
-        insertInvoice(id, blitzId, visitId, currencyId, null, 0.0, false, false);
+    public void insertInvoice(String id, String blitzId, String visitId, String cashbookId) {
+        insertInvoice(id, blitzId, visitId, cashbookId, null, 0.0, false, false);
     }
 
     /**
@@ -123,6 +132,44 @@ public class InvoiceEntity implements BaseColumns {
         return rowsAffected > 0;
     }
 
+    /**
+     * Mark an invoice as fully paid
+     * @param invoiceId The ID of the invoice to mark as fully paid
+     * @return true if the update was successful, false otherwise
+     */
+    public boolean markInvoiceAsFullyPaid(String invoiceId) {
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_FULLY_PAID, 1);
+
+        int rowsAffected = db.update(
+            TABLE_NAME,
+            values,
+            _ID + " = ?",
+            new String[]{invoiceId}
+        );
+
+        return rowsAffected > 0;
+    }
+
+    /**
+     * Mark an invoice as not fully paid
+     * @param invoiceId The ID of the invoice to mark as not fully paid
+     * @return true if the update was successful, false otherwise
+     */
+    public boolean markInvoiceAsNotFullyPaid(String invoiceId) {
+        ContentValues values = new ContentValues();
+        values.put(COLUMN_FULLY_PAID, 0);
+
+        int rowsAffected = db.update(
+            TABLE_NAME,
+            values,
+            _ID + " = ?",
+            new String[]{invoiceId}
+        );
+
+        return rowsAffected > 0;
+    }
+
     public int getUnsyncedInvoiceCount() {
         String sql = "SELECT COUNT(*) FROM " + TABLE_NAME + " WHERE " + COLUMN_SYNCED + " = 0";
         Cursor cursor = db.rawQuery(sql, null);
@@ -142,17 +189,24 @@ public class InvoiceEntity implements BaseColumns {
         String sql = "SELECT i." + _ID + ", " +
                 "i." + COLUMN_BLITZ_ID + ", " +
                 "i." + COLUMN_VISIT_ID + ", " +
-                "i." + COLUMN_CURRENCY_ID + ", " +
+                "i." + COLUMN_CASH_BOOK_ID + ", " +
                 "i." + COLUMN_PRINTED + ", " +
                 "i." + COLUMN_TOTAL + ", " +
                 "i." + COLUMN_COMPLETED + ", " +
                 "i." + COLUMN_CANCELLED + ", " +
+                "i." + COLUMN_FULLY_PAID + ", " +
                 "b." + BlitzEntity.COLUMN_CHANNEL + " AS blitz_channel, " +
-                "c." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol, " +
-                "c." + CurrencyEntity.COLUMN_NAME + " AS currency_name " +
+                "cb." + CashbookEntity.COLUMN_NAME + " AS cashbook_name, " +
+                "pm." + PaymentMethodEntity._ID + " AS payment_method_id, " +
+                "pm." + PaymentMethodEntity.COLUMN_NAME + " AS payment_method_name, " +
+                "cur." + CurrencyEntity._ID + " AS currency_id, " +
+                "cur." + CurrencyEntity.COLUMN_NAME + " AS currency_name, " +
+                "cur." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol " +
                 "FROM " + TABLE_NAME + " i " +
                 "JOIN " + BlitzEntity.TABLE_NAME + " b ON i." + COLUMN_BLITZ_ID + " = b." + _ID + " " +
-                "JOIN " + CurrencyEntity.TABLE_NAME + " c ON i." + COLUMN_CURRENCY_ID + " = c." + _ID + " " +
+                "JOIN " + CashbookEntity.TABLE_NAME + " cb ON i." + COLUMN_CASH_BOOK_ID + " = cb." + _ID + " " +
+                "JOIN " + PaymentMethodEntity.TABLE_NAME + " pm ON cb." + CashbookEntity.COLUMN_PAYMENT_METHOD + " = pm." + _ID + " " +
+                "JOIN " + CurrencyEntity.TABLE_NAME + " cur ON cb." + CashbookEntity.COLUMN_CURRENCY + " = cur." + _ID + " " +
                 "JOIN " + CustomerVisitEntity.TABLE_NAME + " v ON i." + COLUMN_VISIT_ID + " = v." + _ID + " " +
                 "WHERE NOT v." + CustomerVisitEntity.COLUMN_END_TIME + " IS NULL";
 
@@ -161,31 +215,37 @@ public class InvoiceEntity implements BaseColumns {
 
         if (cursor.moveToFirst()) {
             do {
-                String id = cursor.getString(cursor.getColumnIndex(_ID));
-                String blitzId = cursor.getString(cursor.getColumnIndex(COLUMN_BLITZ_ID));
-                String visitId = cursor.getString(cursor.getColumnIndex(COLUMN_VISIT_ID));
-                String currencyId = cursor.getString(cursor.getColumnIndex(COLUMN_CURRENCY_ID));
-                Boolean printed = cursor.isNull(cursor.getColumnIndex(COLUMN_PRINTED)) ?
-                        null : cursor.getInt(cursor.getColumnIndex(COLUMN_PRINTED)) == 1;
-                Double total = cursor.getDouble(cursor.getColumnIndex(COLUMN_TOTAL));
-                Boolean completed = cursor.getInt(cursor.getColumnIndex(COLUMN_COMPLETED)) == 1;
-                Boolean cancelled = cursor.getInt(cursor.getColumnIndex(COLUMN_CANCELLED)) == 1;
+                String id = cursor.getString(cursor.getColumnIndexOrThrow(_ID));
+                String blitzId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_BLITZ_ID));
+                String visitId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_VISIT_ID));
+                String cashbookId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CASH_BOOK_ID));
+                Boolean printed = cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) ?
+                        null : cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) == 1;
+                Double total = cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_TOTAL));
+                Boolean completed = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_COMPLETED)) == 1;
+                Boolean cancelled = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_CANCELLED)) == 1;
+                Boolean fullyPaid = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_FULLY_PAID)) == 1;
 
                 // Get referenced entity information
-                String blitzChannel = cursor.getString(cursor.getColumnIndex("blitz_channel"));
-                String currencySymbol = cursor.getString(cursor.getColumnIndex("currency_symbol"));
-                String currencyName = cursor.getString(cursor.getColumnIndex("currency_name"));
+                String blitzChannel = cursor.getString(cursor.getColumnIndexOrThrow("blitz_channel"));
+                String cashbookName = cursor.getString(cursor.getColumnIndexOrThrow("cashbook_name"));
+                String paymentMethodId = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_id"));
+                String paymentMethodName = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_name"));
+                String currencyId = cursor.getString(cursor.getColumnIndexOrThrow("currency_id"));
+                String currencyName = cursor.getString(cursor.getColumnIndexOrThrow("currency_name"));
+                String currencySymbol = cursor.getString(cursor.getColumnIndexOrThrow("currency_symbol"));
 
                 // Create simplified referenced objects with minimal information
                 BlitzEntity.Blitz blitz = new BlitzEntity.Blitz(
                         blitzId, blitzChannel, null, null, null,
                         null, null, null, null, null);
 
-                CurrencyEntity.Currency currency = new CurrencyEntity.Currency(
-                        UUID.fromString(currencyId), currencyName, currencySymbol);
+                CashbookDTO cashbookDTO = new CashbookDTO(cashbookId, cashbookName,
+                        paymentMethodId, paymentMethodName,
+                        currencyId, currencyName, currencySymbol);
 
                 invoices.add(new Invoice(id, blitz, visitId,
-                                      currency, printed, total, completed, cancelled));
+                        cashbookDTO, printed, total, completed, cancelled, fullyPaid));
             } while (cursor.moveToNext());
         }
         cursor.close();
@@ -217,73 +277,28 @@ public class InvoiceEntity implements BaseColumns {
         return rowsDeleted > 0;
     }
 
-    public List<Invoice> getInvoicesByVisit(String visitId) {
-        String sql = "SELECT i." + _ID + ", " +
-                "i." + COLUMN_BLITZ_ID + ", " +
-                "i." + COLUMN_VISIT_ID + ", " +
-                "i." + COLUMN_CURRENCY_ID + ", " +
-                "i." + COLUMN_PRINTED + ", " +
-                "i." + COLUMN_TOTAL + ", " +
-                "i." + COLUMN_COMPLETED + ", " +
-                "i." + COLUMN_CANCELLED + ", " +
-                "b." + BlitzEntity.COLUMN_CHANNEL + " AS blitz_channel, " +
-                "c." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol, " +
-                "c." + CurrencyEntity.COLUMN_NAME + " AS currency_name " +
-                "FROM " + TABLE_NAME + " i " +
-                "JOIN " + BlitzEntity.TABLE_NAME + " b ON i." + COLUMN_BLITZ_ID + " = b." + _ID + " " +
-                "JOIN " + CurrencyEntity.TABLE_NAME + " c ON i." + COLUMN_CURRENCY_ID + " = c." + _ID + " " +
-                "WHERE i." + COLUMN_VISIT_ID + " = ?";
-
-        Cursor cursor = db.rawQuery(sql, new String[]{visitId});
-        List<Invoice> invoices = new ArrayList<>();
-
-        if (cursor.moveToFirst()) {
-            do {
-                String id = cursor.getString(cursor.getColumnIndex(_ID));
-                String blitzId = cursor.getString(cursor.getColumnIndex(COLUMN_BLITZ_ID));
-                String currencyId = cursor.getString(cursor.getColumnIndex(COLUMN_CURRENCY_ID));
-                Boolean printed = cursor.isNull(cursor.getColumnIndex(COLUMN_PRINTED)) ?
-                        null : cursor.getInt(cursor.getColumnIndex(COLUMN_PRINTED)) == 1;
-                Double total = cursor.getDouble(cursor.getColumnIndex(COLUMN_TOTAL));
-                Boolean completed = cursor.getInt(cursor.getColumnIndex(COLUMN_COMPLETED)) == 1;
-                Boolean cancelled = cursor.getInt(cursor.getColumnIndex(COLUMN_CANCELLED)) == 1;
-
-                // Get referenced entity information
-                String blitzChannel = cursor.getString(cursor.getColumnIndex("blitz_channel"));
-                String currencySymbol = cursor.getString(cursor.getColumnIndex("currency_symbol"));
-                String currencyName = cursor.getString(cursor.getColumnIndex("currency_name"));
-
-                // Create simplified referenced objects with minimal information
-                BlitzEntity.Blitz blitz = new BlitzEntity.Blitz(
-                        blitzId, blitzChannel, null, null, null,
-                        null, null, null, null, null);
-
-                CurrencyEntity.Currency currency = new CurrencyEntity.Currency(
-                        UUID.fromString(currencyId), currencyName, currencySymbol);
-
-                invoices.add(new Invoice(id, blitz, visitId,
-                                       currency, printed, total, completed, cancelled));
-            } while (cursor.moveToNext());
-        }
-        cursor.close();
-        return invoices;
-    }
-
     public Invoice getCurrentInvoice() {
         String sql = "SELECT i." + _ID + ", " +
                 "i." + COLUMN_BLITZ_ID + ", " +
                 "i." + COLUMN_VISIT_ID + ", " +
-                "i." + COLUMN_CURRENCY_ID + ", " +
+                "i." + COLUMN_CASH_BOOK_ID + ", " +
                 "i." + COLUMN_PRINTED + ", " +
                 "i." + COLUMN_TOTAL + ", " +
                 "i." + COLUMN_COMPLETED + ", " +
                 "i." + COLUMN_CANCELLED + ", " +
+                "i." + COLUMN_FULLY_PAID + ", " +
                 "b." + BlitzEntity.COLUMN_CHANNEL + " AS blitz_channel, " +
-                "c." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol, " +
-                "c." + CurrencyEntity.COLUMN_NAME + " AS currency_name " +
+                "cb." + CashbookEntity.COLUMN_NAME + " AS cashbook_name, " +
+                "pm." + PaymentMethodEntity._ID + " AS payment_method_id, " +
+                "pm." + PaymentMethodEntity.COLUMN_NAME + " AS payment_method_name, " +
+                "cur." + CurrencyEntity._ID + " AS currency_id, " +
+                "cur." + CurrencyEntity.COLUMN_NAME + " AS currency_name, " +
+                "cur." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol " +
                 "FROM " + TABLE_NAME + " i " +
                 "JOIN " + BlitzEntity.TABLE_NAME + " b ON i." + COLUMN_BLITZ_ID + " = b." + _ID + " " +
-                "JOIN " + CurrencyEntity.TABLE_NAME + " c ON i." + COLUMN_CURRENCY_ID + " = c." + _ID +
+                "JOIN " + CashbookEntity.TABLE_NAME + " cb ON i." + COLUMN_CASH_BOOK_ID + " = cb." + _ID + " " +
+                "JOIN " + PaymentMethodEntity.TABLE_NAME + " pm ON cb." + CashbookEntity.COLUMN_PAYMENT_METHOD + " = pm." + _ID + " " +
+                "JOIN " + CurrencyEntity.TABLE_NAME + " cur ON cb." + CashbookEntity.COLUMN_CURRENCY + " = cur." + _ID +
                 " WHERE i." + COLUMN_COMPLETED + " = 0 AND i." + COLUMN_CANCELLED + " = 0 " +
                 "ORDER BY i." + _ID + " DESC LIMIT 1";
 
@@ -291,104 +306,128 @@ public class InvoiceEntity implements BaseColumns {
         Invoice invoice = null;
 
         if (cursor.moveToFirst()) {
-            String id = cursor.getString(cursor.getColumnIndex(_ID));
-            String blitzId = cursor.getString(cursor.getColumnIndex(COLUMN_BLITZ_ID));
-            String visitId = cursor.getString(cursor.getColumnIndex(COLUMN_VISIT_ID));
-            String currencyId = cursor.getString(cursor.getColumnIndex(COLUMN_CURRENCY_ID));
-            Boolean printed = cursor.isNull(cursor.getColumnIndex(COLUMN_PRINTED)) ?
-                    null : cursor.getInt(cursor.getColumnIndex(COLUMN_PRINTED)) == 1;
-            Double total = cursor.getDouble(cursor.getColumnIndex(COLUMN_TOTAL));
-            Boolean completed = cursor.getInt(cursor.getColumnIndex(COLUMN_COMPLETED)) == 1;
-            Boolean cancelled = cursor.getInt(cursor.getColumnIndex(COLUMN_CANCELLED)) == 1;
+            String id = cursor.getString(cursor.getColumnIndexOrThrow(_ID));
+            String blitzId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_BLITZ_ID));
+            String visitId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_VISIT_ID));
+            String cashbookId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CASH_BOOK_ID));
+            Boolean printed = cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) ?
+                    null : cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) == 1;
+            Double total = cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_TOTAL));
+            Boolean completed = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_COMPLETED)) == 1;
+            Boolean cancelled = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_CANCELLED)) == 1;
+            Boolean fullyPaid = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_FULLY_PAID)) == 1;
 
             // Get referenced entity information
-            String blitzChannel = cursor.getString(cursor.getColumnIndex("blitz_channel"));
-            String currencySymbol = cursor.getString(cursor.getColumnIndex("currency_symbol"));
-            String currencyName = cursor.getString(cursor.getColumnIndex("currency_name"));
+            String blitzChannel = cursor.getString(cursor.getColumnIndexOrThrow("blitz_channel"));
+            String cashbookName = cursor.getString(cursor.getColumnIndexOrThrow("cashbook_name"));
+            String paymentMethodId = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_id"));
+            String paymentMethodName = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_name"));
+            String currencyId = cursor.getString(cursor.getColumnIndexOrThrow("currency_id"));
+            String currencyName = cursor.getString(cursor.getColumnIndexOrThrow("currency_name"));
+            String currencySymbol = cursor.getString(cursor.getColumnIndexOrThrow("currency_symbol"));
 
             // Create simplified referenced objects with minimal information
             BlitzEntity.Blitz blitz = new BlitzEntity.Blitz(
                     blitzId, blitzChannel, null, null, null,
                     null, null, null, null, null);
 
-            CurrencyEntity.Currency currency = new CurrencyEntity.Currency(
-                    UUID.fromString(currencyId), currencyName, currencySymbol);
+            CashbookDTO cashbook = new CashbookDTO(cashbookId, cashbookName,
+                    paymentMethodId, paymentMethodName,
+                    currencyId, currencyName, currencySymbol);
 
             invoice = new Invoice(id, blitz, visitId,
-                                  currency, printed, total, completed, cancelled);
-
-            return invoice;
+                                  cashbook, printed, total, completed, cancelled, fullyPaid);
         }
-        return null;
+        cursor.close();
+        return invoice;
     }
 
     public Invoice getInvoiceById(String invoiceId) {
         String sql = "SELECT i." + _ID + ", " +
                 "i." + COLUMN_BLITZ_ID + ", " +
                 "i." + COLUMN_VISIT_ID + ", " +
-                "i." + COLUMN_CURRENCY_ID + ", " +
+                "i." + COLUMN_CASH_BOOK_ID + ", " +
                 "i." + COLUMN_PRINTED + ", " +
                 "i." + COLUMN_TOTAL + ", " +
                 "i." + COLUMN_COMPLETED + ", " +
                 "i." + COLUMN_CANCELLED + ", " +
+                "i." + COLUMN_FULLY_PAID + ", " +
                 "b." + BlitzEntity.COLUMN_CHANNEL + " AS blitz_channel, " +
-                "c." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol, " +
-                "c." + CurrencyEntity.COLUMN_NAME + " AS currency_name " +
+                "cb." + CashbookEntity.COLUMN_NAME + " AS cashbook_name, " +
+                "pm." + PaymentMethodEntity._ID + " AS payment_method_id, " +
+                "pm." + PaymentMethodEntity.COLUMN_NAME + " AS payment_method_name, " +
+                "cur." + CurrencyEntity._ID + " AS currency_id, " +
+                "cur." + CurrencyEntity.COLUMN_NAME + " AS currency_name, " +
+                "cur." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol " +
                 "FROM " + TABLE_NAME + " i " +
                 "JOIN " + BlitzEntity.TABLE_NAME + " b ON i." + COLUMN_BLITZ_ID + " = b." + _ID + " " +
-                "JOIN " + CurrencyEntity.TABLE_NAME + " c ON i." + COLUMN_CURRENCY_ID + " = c." + _ID +
+                "JOIN " + CashbookEntity.TABLE_NAME + " cb ON i." + COLUMN_CASH_BOOK_ID + " = cb." + _ID + " " +
+                "JOIN " + PaymentMethodEntity.TABLE_NAME + " pm ON cb." + CashbookEntity.COLUMN_PAYMENT_METHOD + " = pm." + _ID + " " +
+                "JOIN " + CurrencyEntity.TABLE_NAME + " cur ON cb." + CashbookEntity.COLUMN_CURRENCY + " = cur." + _ID +
                 " WHERE i." + _ID + " = ?";
 
         Cursor cursor = db.rawQuery(sql, new String[]{invoiceId});
         Invoice invoice = null;
 
         if (cursor.moveToFirst()) {
-            String id = cursor.getString(cursor.getColumnIndex(_ID));
-            String blitzId = cursor.getString(cursor.getColumnIndex(COLUMN_BLITZ_ID));
-            String visitId = cursor.getString(cursor.getColumnIndex(COLUMN_VISIT_ID));
-            String currencyId = cursor.getString(cursor.getColumnIndex(COLUMN_CURRENCY_ID));
-            Boolean printed = cursor.isNull(cursor.getColumnIndex(COLUMN_PRINTED)) ?
-                    null : cursor.getInt(cursor.getColumnIndex(COLUMN_PRINTED)) == 1;
-            Double total = cursor.getDouble(cursor.getColumnIndex(COLUMN_TOTAL));
-            Boolean completed = cursor.getInt(cursor.getColumnIndex(COLUMN_COMPLETED)) == 1;
-            Boolean cancelled = cursor.getInt(cursor.getColumnIndex(COLUMN_CANCELLED)) == 1;
+            String id = cursor.getString(cursor.getColumnIndexOrThrow(_ID));
+            String blitzId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_BLITZ_ID));
+            String visitId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_VISIT_ID));
+            String cashbookId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CASH_BOOK_ID));
+            Boolean printed = cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) ?
+                    null : cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) == 1;
+            Double total = cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_TOTAL));
+            Boolean completed = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_COMPLETED)) == 1;
+            Boolean cancelled = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_CANCELLED)) == 1;
+            Boolean fullyPaid = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_FULLY_PAID)) == 1;
 
             // Get referenced entity information
-            String blitzChannel = cursor.getString(cursor.getColumnIndex("blitz_channel"));
-            String currencySymbol = cursor.getString(cursor.getColumnIndex("currency_symbol"));
-            String currencyName = cursor.getString(cursor.getColumnIndex("currency_name"));
+            String blitzChannel = cursor.getString(cursor.getColumnIndexOrThrow("blitz_channel"));
+            String cashbookName = cursor.getString(cursor.getColumnIndexOrThrow("cashbook_name"));
+            String paymentMethodId = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_id"));
+            String paymentMethodName = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_name"));
+            String currencyId = cursor.getString(cursor.getColumnIndexOrThrow("currency_id"));
+            String currencyName = cursor.getString(cursor.getColumnIndexOrThrow("currency_name"));
+            String currencySymbol = cursor.getString(cursor.getColumnIndexOrThrow("currency_symbol"));
 
             // Create simplified referenced objects with minimal information
             BlitzEntity.Blitz blitz = new BlitzEntity.Blitz(
                     blitzId, blitzChannel, null, null,
                     null, null, null, null, null, null);
 
-            CurrencyEntity.Currency currency = new CurrencyEntity.Currency(
-                    UUID.fromString(currencyId), currencyName, currencySymbol);
+            CashbookDTO cashbook = new CashbookDTO(cashbookId, cashbookName,
+                    paymentMethodId, paymentMethodName,
+                    currencyId, currencyName, currencySymbol);
 
             invoice = new Invoice(id, blitz, visitId,
-                    currency, printed, total, completed, cancelled);
-
-            return invoice;
+                    cashbook, printed, total, completed, cancelled, fullyPaid);
         }
-        return null;
+        cursor.close();
+        return invoice;
     }
 
     public List<Invoice> getInvoiceByBlitz(String id) {
         String sql = "SELECT i." + _ID + ", " +
             "i." + COLUMN_BLITZ_ID + ", " +
             "i." + COLUMN_VISIT_ID + ", " +
-            "i." + COLUMN_CURRENCY_ID + ", " +
+            "i." + COLUMN_CASH_BOOK_ID + ", " +
             "i." + COLUMN_PRINTED + ", " +
             "i." + COLUMN_TOTAL + ", " +
             "i." + COLUMN_COMPLETED + ", " +
             "i." + COLUMN_CANCELLED + ", " +
+            "i." + COLUMN_FULLY_PAID + ", " +
             "b." + BlitzEntity.COLUMN_CHANNEL + " AS blitz_channel, " +
-            "c." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol, " +
-            "c." + CurrencyEntity.COLUMN_NAME + " AS currency_name " +
+            "cb." + CashbookEntity.COLUMN_NAME + " AS cashbook_name, " +
+            "pm." + PaymentMethodEntity._ID + " AS payment_method_id, " +
+            "pm." + PaymentMethodEntity.COLUMN_NAME + " AS payment_method_name, " +
+            "cur." + CurrencyEntity._ID + " AS currency_id, " +
+            "cur." + CurrencyEntity.COLUMN_NAME + " AS currency_name, " +
+            "cur." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol " +
             "FROM " + TABLE_NAME + " i " +
             "JOIN " + BlitzEntity.TABLE_NAME + " b ON i." + COLUMN_BLITZ_ID + " = b." + _ID + " " +
-            "JOIN " + CurrencyEntity.TABLE_NAME + " c ON i." + COLUMN_CURRENCY_ID + " = c." + _ID +
+            "JOIN " + CashbookEntity.TABLE_NAME + " cb ON i." + COLUMN_CASH_BOOK_ID + " = cb." + _ID + " " +
+            "JOIN " + PaymentMethodEntity.TABLE_NAME + " pm ON cb." + CashbookEntity.COLUMN_PAYMENT_METHOD + " = pm." + _ID + " " +
+            "JOIN " + CurrencyEntity.TABLE_NAME + " cur ON cb." + CashbookEntity.COLUMN_CURRENCY + " = cur." + _ID +
             " WHERE i." + COLUMN_BLITZ_ID + " = ?";
 
         Cursor cursor = db.rawQuery(sql, new String[]{id});
@@ -396,69 +435,199 @@ public class InvoiceEntity implements BaseColumns {
 
         if (cursor.moveToFirst()) {
             do {
-                String invoiceId = cursor.getString(cursor.getColumnIndex(_ID));
-                String blitzId = cursor.getString(cursor.getColumnIndex(COLUMN_BLITZ_ID));
-                String visitId = cursor.getString(cursor.getColumnIndex(COLUMN_VISIT_ID));
-                String currencyId = cursor.getString(cursor.getColumnIndex(COLUMN_CURRENCY_ID));
-                Boolean printed = cursor.isNull(cursor.getColumnIndex(COLUMN_PRINTED)) ?
-                        null : cursor.getInt(cursor.getColumnIndex(COLUMN_PRINTED)) == 1;
-                Double total = cursor.getDouble(cursor.getColumnIndex(COLUMN_TOTAL));
-                Boolean completed = cursor.getInt(cursor.getColumnIndex(COLUMN_COMPLETED)) == 1;
-                Boolean cancelled = cursor.getInt(cursor.getColumnIndex(COLUMN_CANCELLED)) == 1;
+                String invoiceId = cursor.getString(cursor.getColumnIndexOrThrow(_ID));
+                String blitzId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_BLITZ_ID));
+                String visitId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_VISIT_ID));
+                String cashbookId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CASH_BOOK_ID));
+                Boolean printed = cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) ?
+                        null : cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) == 1;
+                Double total = cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_TOTAL));
+                Boolean completed = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_COMPLETED)) == 1;
+                Boolean cancelled = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_CANCELLED)) == 1;
+                Boolean fullyPaid = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_FULLY_PAID)) == 1;
 
                 // Get referenced entity information
-                String blitzChannel = cursor.getString(cursor.getColumnIndex("blitz_channel"));
-                String currencySymbol = cursor.getString(cursor.getColumnIndex("currency_symbol"));
-                String currencyName = cursor.getString(cursor.getColumnIndex("currency_name"));
+                String blitzChannel = cursor.getString(cursor.getColumnIndexOrThrow("blitz_channel"));
+                String cashbookName = cursor.getString(cursor.getColumnIndexOrThrow("cashbook_name"));
+                String paymentMethodId = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_id"));
+                String paymentMethodName = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_name"));
+                String currencyId = cursor.getString(cursor.getColumnIndexOrThrow("currency_id"));
+                String currencyName = cursor.getString(cursor.getColumnIndexOrThrow("currency_name"));
+                String currencySymbol = cursor.getString(cursor.getColumnIndexOrThrow("currency_symbol"));
 
                 // Create simplified referenced objects with minimal information
                 BlitzEntity.Blitz blitz = new BlitzEntity.Blitz(
                         blitzId, blitzChannel, null, null, null,
                         null, null, null, null, null);
 
-                CurrencyEntity.Currency currency = new CurrencyEntity.Currency(
-                        UUID.fromString(currencyId), currencyName, currencySymbol);
+                CashbookDTO cashbook = new CashbookDTO(cashbookId, cashbookName,
+                        paymentMethodId, paymentMethodName,
+                        currencyId, currencyName, currencySymbol);
 
                 invoices.add(new Invoice(invoiceId, blitz, visitId,
-                        currency, printed, total, completed, cancelled));
+                        cashbook, printed, total, completed, cancelled, fullyPaid));
             } while (cursor.moveToNext());
         }
         cursor.close();
         return invoices;
     }
 
+    /**
+     * Get invoices by payment status
+     * @param blitzId The ID of the blitz to filter by (optional, can be null for all blitzes)
+     * @param fullyPaidFilter null = all invoices, true = fully paid only, false = not fully paid only
+     * @return List of invoices matching the criteria
+     */
+    public List<Invoice> getInvoicesByPaymentStatus(String blitzId, Boolean fullyPaidFilter) {
+        StringBuilder sqlBuilder = new StringBuilder("SELECT i." + _ID + ", " +
+                "i." + COLUMN_BLITZ_ID + ", " +
+                "i." + COLUMN_VISIT_ID + ", " +
+                "i." + COLUMN_CASH_BOOK_ID + ", " +
+                "i." + COLUMN_PRINTED + ", " +
+                "i." + COLUMN_TOTAL + ", " +
+                "i." + COLUMN_COMPLETED + ", " +
+                "i." + COLUMN_CANCELLED + ", " +
+                "i." + COLUMN_FULLY_PAID + ", " +
+                "b." + BlitzEntity.COLUMN_CHANNEL + " AS blitz_channel, " +
+                "cb." + CashbookEntity.COLUMN_NAME + " AS cashbook_name, " +
+                "pm." + PaymentMethodEntity._ID + " AS payment_method_id, " +
+                "pm." + PaymentMethodEntity.COLUMN_NAME + " AS payment_method_name, " +
+                "cur." + CurrencyEntity._ID + " AS currency_id, " +
+                "cur." + CurrencyEntity.COLUMN_NAME + " AS currency_name, " +
+                "cur." + CurrencyEntity.COLUMN_SYMBOL + " AS currency_symbol " +
+                "FROM " + TABLE_NAME + " i " +
+                "JOIN " + BlitzEntity.TABLE_NAME + " b ON i." + COLUMN_BLITZ_ID + " = b." + _ID + " " +
+                "JOIN " + CashbookEntity.TABLE_NAME + " cb ON i." + COLUMN_CASH_BOOK_ID + " = cb." + _ID + " " +
+                "JOIN " + PaymentMethodEntity.TABLE_NAME + " pm ON cb." + CashbookEntity.COLUMN_PAYMENT_METHOD + " = pm." + _ID + " " +
+                "JOIN " + CurrencyEntity.TABLE_NAME + " cur ON cb." + CashbookEntity.COLUMN_CURRENCY + " = cur." + _ID + " " +
+                "WHERE 1=1");
+
+        List<String> selectionArgs = new ArrayList<>();
+
+        // Add blitz filter if provided
+        if (blitzId != null) {
+            sqlBuilder.append(" AND i.").append(COLUMN_BLITZ_ID).append(" = ?");
+            selectionArgs.add(blitzId);
+        }
+
+        // Add payment status filter if provided
+        if (fullyPaidFilter != null) {
+            sqlBuilder.append(" AND i.").append(COLUMN_FULLY_PAID).append(" = ?");
+            selectionArgs.add(fullyPaidFilter ? "1" : "0");
+        }
+
+        sqlBuilder.append(" ORDER BY i.").append(_ID).append(" DESC");
+
+        Cursor cursor = db.rawQuery(sqlBuilder.toString(),
+                selectionArgs.toArray(new String[0]));
+        List<Invoice> invoices = new ArrayList<>();
+
+        if (cursor.moveToFirst()) {
+            do {
+                String invoiceId = cursor.getString(cursor.getColumnIndexOrThrow(_ID));
+                String returnedBlitzId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_BLITZ_ID));
+                String visitId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_VISIT_ID));
+                String cashbookId = cursor.getString(cursor.getColumnIndexOrThrow(COLUMN_CASH_BOOK_ID));
+                Boolean printed = cursor.isNull(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) ?
+                        null : cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_PRINTED)) == 1;
+                Double total = cursor.getDouble(cursor.getColumnIndexOrThrow(COLUMN_TOTAL));
+                Boolean completed = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_COMPLETED)) == 1;
+                Boolean cancelled = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_CANCELLED)) == 1;
+                Boolean fullyPaid = cursor.getInt(cursor.getColumnIndexOrThrow(COLUMN_FULLY_PAID)) == 1;
+
+                // Get referenced entity information
+                String blitzChannel = cursor.getString(cursor.getColumnIndexOrThrow("blitz_channel"));
+                String cashbookName = cursor.getString(cursor.getColumnIndexOrThrow("cashbook_name"));
+                String paymentMethodId = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_id"));
+                String paymentMethodName = cursor.getString(cursor.getColumnIndexOrThrow("payment_method_name"));
+                String currencyId = cursor.getString(cursor.getColumnIndexOrThrow("currency_id"));
+                String currencyName = cursor.getString(cursor.getColumnIndexOrThrow("currency_name"));
+                String currencySymbol = cursor.getString(cursor.getColumnIndexOrThrow("currency_symbol"));
+
+                // Create simplified referenced objects with minimal information
+                BlitzEntity.Blitz blitz = new BlitzEntity.Blitz(
+                        returnedBlitzId, blitzChannel, null, null, null,
+                        null, null, null, null, null);
+
+                CashbookDTO cashbook = new CashbookDTO(cashbookId, cashbookName,
+                        paymentMethodId, paymentMethodName,
+                        currencyId, currencyName, currencySymbol);
+
+                invoices.add(new Invoice(invoiceId, blitz, visitId,
+                        cashbook, printed, total, completed, cancelled, fullyPaid));
+            } while (cursor.moveToNext());
+        }
+        cursor.close();
+        return invoices;
+    }
+
+    /**
+     * Get all fully paid invoices
+     * @param blitzId The ID of the blitz to filter by (optional, can be null for all blitzes)
+     * @return List of fully paid invoices
+     */
+    public List<Invoice> getFullyPaidInvoices(String blitzId) {
+        return getInvoicesByPaymentStatus(blitzId, true);
+    }
+
+    /**
+     * Get all non-fully paid invoices
+     * @param blitzId The ID of the blitz to filter by (optional, can be null for all blitzes)
+     * @return List of non-fully paid invoices
+     */
+    public List<Invoice> getNonFullyPaidInvoices(String blitzId) {
+        return getInvoicesByPaymentStatus(blitzId, false);
+    }
+
+    /**
+     * Get all invoices (regardless of payment status)
+     * @param blitzId The ID of the blitz to filter by (optional, can be null for all blitzes)
+     * @return List of all invoices
+     */
+    public List<Invoice> getAllInvoices(String blitzId) {
+        return getInvoicesByPaymentStatus(blitzId, null);
+    }
+
     public static class Invoice {
         private String id;
         private BlitzEntity.Blitz blitz;
         private String visitId;
-        private CurrencyEntity.Currency currency;
+        private CashbookDTO cashbook;
         private Boolean printed;
         private Double total;
         private Boolean completed;
         private Boolean cancelled;
+        private Boolean fullyPaid;
 
         public Invoice(String id, BlitzEntity.Blitz blitz, String visitId,
-                 CurrencyEntity.Currency currency, Boolean printed, Double total,
-                 Boolean completed, Boolean cancelled) {
+                 CashbookDTO cashbook, Boolean printed, Double total,
+                 Boolean completed, Boolean cancelled, Boolean fullyPaid) {
             this.id = id;
             this.blitz = blitz;
             this.visitId = visitId;
-            this.currency = currency;
+            this.cashbook = cashbook;
             this.printed = printed;
             this.total = total;
             this.completed = completed;
             this.cancelled = cancelled;
+            this.fullyPaid = fullyPaid;
         }
 
         public Invoice(String id, BlitzEntity.Blitz blitz, String visitId,
-                     CurrencyEntity.Currency currency, Boolean printed, Double total,
+                 CashbookDTO cashbook, Boolean printed, Double total,
+                 Boolean completed, Boolean cancelled) {
+            this(id, blitz, visitId, cashbook, printed, total, completed, cancelled, false);
+        }
+
+        public Invoice(String id, BlitzEntity.Blitz blitz, String visitId,
+                     CashbookDTO cashbook, Boolean printed, Double total,
                      Boolean completed) {
-            this(id, blitz, visitId, currency, printed, total, completed, false);
+            this(id, blitz, visitId, cashbook, printed, total, completed, false);
         }
 
         public Invoice(String id, BlitzEntity.Blitz blitz, String visitId,
-                     CurrencyEntity.Currency currency, Boolean printed, Double total) {
-            this(id, blitz, visitId, currency, printed, total, false, false);
+                     CashbookDTO cashbook, Boolean printed, Double total) {
+            this(id, blitz, visitId, cashbook, printed, total, false, false);
         }
 
         public String getId() {
@@ -473,8 +642,14 @@ public class InvoiceEntity implements BaseColumns {
             return visitId;
         }
 
-        public CurrencyEntity.Currency getCurrency() {
-            return currency;
+        public CashbookDTO getCashbook() {
+            return cashbook;
+        }
+
+        // Legacy getter for backward compatibility
+        @Deprecated
+        public CashbookDTO getCurrency() {
+            return cashbook;
         }
 
         public Boolean getPrinted() {
@@ -499,6 +674,14 @@ public class InvoiceEntity implements BaseColumns {
 
         public void setCancelled(Boolean cancelled) {
             this.cancelled = cancelled;
+        }
+
+        public Boolean getFullyPaid() {
+            return fullyPaid;
+        }
+
+        public void setFullyPaid(Boolean fullyPaid) {
+            this.fullyPaid = fullyPaid;
         }
     }
 }

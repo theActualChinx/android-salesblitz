@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import com.zyoolah.salesblitzpro.persistence.entities.BlitzEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
+import com.zyoolah.salesblitzpro.persistence.entities.PaymentEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CompanyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CurrencyEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerCategoryEntity;
@@ -46,11 +47,12 @@ public class DBService extends SQLiteOpenHelper {
         new InvoiceLineEntity(sqLiteDatabase).createTable();
         new ProductEntity(sqLiteDatabase).createTable();
         new ReceiptDetailEntity(sqLiteDatabase).createTable();
-        new CashbookEntity(sqLiteDatabase).createTable();
+        new PaymentEntity(sqLiteDatabase).createTable();
         new ReturnableEntity(sqLiteDatabase).createTable();
         new ReturnableMovementEntity(sqLiteDatabase).createTable();
         new PriceListEntity(sqLiteDatabase).createTable();
         new SettingsEntity(sqLiteDatabase).createTable();
+        new CashbookEntity(sqLiteDatabase).createTable();
     }
 
     @Override
@@ -69,11 +71,12 @@ public class DBService extends SQLiteOpenHelper {
         new InvoiceLineEntity(sqLiteDatabase).dropTable();
         new ProductEntity(sqLiteDatabase).dropTable();
         new ReceiptDetailEntity(sqLiteDatabase).dropTable();
-        new CashbookEntity(sqLiteDatabase).dropTable();
+        new PaymentEntity(sqLiteDatabase).dropTable();
         new ReturnableEntity(sqLiteDatabase).dropTable();
         new ReturnableMovementEntity(sqLiteDatabase).dropTable();
         new PriceListEntity(sqLiteDatabase).dropTable();
         new SettingsEntity(sqLiteDatabase).dropTable();
+        new CashbookEntity(sqLiteDatabase).dropTable();
         onCreate(sqLiteDatabase);
 
     }

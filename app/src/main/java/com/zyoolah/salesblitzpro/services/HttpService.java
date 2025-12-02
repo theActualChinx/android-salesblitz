@@ -22,7 +22,8 @@ import java.util.concurrent.TimeUnit;
 
 public class HttpService {
 
-    private final String BASE_URL = "http://prodistro.zyoo.la:8088/api/v2/sync/";
+    private final String BASE_URL = "https://kf8lqn-ip-41-60-70-190.tunnelmole.net/api/v2/sync/";
+    //private final String BASE_URL = "http://prodistro.zyoo.la:8088/api/v2/sync/";
     //private final String BASE_URL = "http://192.168.137.217:8080/api/v2/sync/";
     private final OkHttpClient client;
     private final ExecutorService executorService;
@@ -94,7 +95,8 @@ public class HttpService {
                     String response = postRequest(url, params);
                     callback.onSuccess(response);
                 } catch (Exception e) {
-                    callback.onFailure(e);
+                    //callback.onFailure(e);
+                    e.printStackTrace();
                 }
             }
         });

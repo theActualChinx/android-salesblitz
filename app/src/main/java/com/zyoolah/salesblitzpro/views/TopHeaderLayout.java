@@ -59,8 +59,18 @@ public class TopHeaderLayout extends LinearLayout implements SBSyncCompletionLis
                 .setCancelable(false)
                 .create();
 
-        Bitmap bitmap = BitmapFactory.decodeResource(context.getResources(), R.drawable.blitz_logo);
-        logoView.setImageBitmap(this.getRoundedCroppedBitmap(bitmap));
+        // Decode bitmap with proper scaling to avoid OutOfMemoryError
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = 2; // Scale down by factor of 2
+        options.inPreferredConfig = Bitmap.Config.RGB_565; // Use less memory
+        Bitmap bitmap = BitmapFactory.decodeResource(context.getResources(), R.drawable.blitz_logo, options);
+
+        if (bitmap != null) {
+            Bitmap roundedBitmap = this.getRoundedCroppedBitmap(bitmap);
+            logoView.setImageBitmap(roundedBitmap);
+            // Recycle the original bitmap to free memory
+            bitmap.recycle();
+        }
 
         ((Activity) context).getWindow().setStatusBarColor(((Activity) context).getColor(R.color.offWhite));
     }
@@ -95,10 +105,14 @@ public class TopHeaderLayout extends LinearLayout implements SBSyncCompletionLis
     }
 
     private Bitmap getRoundedCroppedBitmap(Bitmap bitmap) {
+        if (bitmap == null) {
+            return null;
+        }
+
         int widthLight = bitmap.getWidth();
         int heightLight = bitmap.getHeight();
 
-        Bitmap output = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
+        Bitmap output = Bitmap.createBitmap(widthLight, heightLight, Bitmap.Config.ARGB_8888);
 
         Canvas canvas = new Canvas(output);
         Paint paintColor = new Paint();

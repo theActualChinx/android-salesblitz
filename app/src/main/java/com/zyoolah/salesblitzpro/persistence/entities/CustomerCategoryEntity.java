@@ -57,4 +57,7 @@ public class CustomerCategoryEntity implements BaseColumns {
         return categories;
     }
 
+    public void clearAll() {
+        db.delete(TABLE_NAME, null, null);
+    }
 }

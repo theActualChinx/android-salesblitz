@@ -44,13 +44,14 @@
                 android:layout_marginTop="24dp"
                 android:textSize="12dp"/>
 
-            <Spinner
+            <EditText
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/input_bg"
                 android:backgroundTint="@color/white"
                 android:layout_marginTop="8dp"
-                android:id="@+id/payment_method_spinner"/>
+                android:enabled="false"
+                android:id="@+id/payment_method_edittext"/>
 
             <TextView
                 android:layout_width="wrap_content"

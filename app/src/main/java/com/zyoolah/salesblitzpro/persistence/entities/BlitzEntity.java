@@ -170,6 +170,11 @@ public class BlitzEntity implements BaseColumns {
         new InvoiceLineEntity(db).clearAll();
         new PaymentMethodEntity(db).clearAll();
         new StockMovementEntity(db).clearAll();
+        new ProductEntity(db).clearAll();
+        new ReturnableEntity(db).clearAll();
+        new ReturnableMovementEntity(db).clearAll();
+        new CustomerCategoryEntity(db).clearAll();
+        new CurrencyEntity(db).clearAll();
 
         boolean cleared = rowsAffected > 0;;
         if (cleared) {

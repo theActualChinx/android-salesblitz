@@ -290,7 +290,82 @@ public class InvoicingActivity extends AppCompatActivity {
     }
 
     public void startPayment(View view) {
-        Intent intent = new Intent(this, PaymentActivity.class);
-        startActivity(intent);
+        try (SQLiteDatabase db = new DBService(this).getReadableDatabase()) {
+            // Check if there are any returnables available
+            com.zyoolah.salesblitzpro.persistence.entities.ReturnableEntity returnableEntity =
+                new com.zyoolah.salesblitzpro.persistence.entities.ReturnableEntity(db);
+            List<com.zyoolah.salesblitzpro.persistence.entities.ReturnableEntity.Returnable> returnables =
+                returnableEntity.getAllReturnables();
+
+            if (returnables != null && !returnables.isEmpty()) {
+                // Go to returnables drop-off page
+                Intent intent = new Intent(this, InvoiceReturnablesActivity.class);
+                startActivity(intent);
+            } else {
+                // No returnables, print invoice and go directly to payment
+                printInvoiceWithoutReturnables();
+                Intent intent = new Intent(this, PaymentActivity.class);
+                startActivity(intent);
+            }
+        } catch (Exception e) {
+            Log.e("InvoicingActivity", "Error starting payment: " + e.getMessage());
+            // Fallback to direct payment
+            Intent intent = new Intent(this, PaymentActivity.class);
+            startActivity(intent);
+        }
+    }
+
+    private void printInvoiceWithoutReturnables() {
+        try (SQLiteDatabase db = new DBService(this).getReadableDatabase()) {
+            InvoiceEntity.Invoice invoice = new InvoiceEntity(db).getCurrentInvoice();
+            CustomerVisitEntity.CustomerVisit visit = new CustomerVisitEntity(db).getActiveVisit();
+            com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity.Customer customer =
+                new com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity(db)
+                    .getCustomerById(visit.getCustomer().getId());
+            List<InvoiceLineEntity.InvoiceLine> lines = new InvoicingService(this)
+                    .getInvoiceLines(invoice.getId());
+
+            com.zyoolah.salesblitzpro.services.PrintService printService =
+                new com.zyoolah.salesblitzpro.services.PrintService(this);
+
+            // Print header
+            printService.printHeader("INVOICE",
+                    customer.getName(),
+                    "Customer ID: " + customer.getId(),
+                    "Tel: " + (customer.getPhoneNumber() != null ? customer.getPhoneNumber() : "N/A"),
+                    invoice.getId());
+
+            // Print invoice lines
+            List<com.zyoolah.salesblitzpro.services.PrintService.PrintLineDTO> printLines = lines.stream()
+                    .map(line -> new com.zyoolah.salesblitzpro.services.PrintService.PrintLineDTO(
+                            line.getProduct().getName(),
+                            line.getProduct().getCode(),
+                            line.getQuantity(),
+                            line.getUnitPrice()))
+                    .collect(Collectors.toList());
+
+            if (!printLines.isEmpty()) {
+                printService.printLines(printLines);
+            }
+
+            // Print total
+            double total = lines.stream()
+                    .mapToDouble(InvoiceLineEntity.InvoiceLine::getLinePrice)
+                    .sum();
+            printService.printTotal("Invoice Total",
+                    invoice.getCashbook().getSymbol() + new DecimalFormat("0.00").format(total));
+
+            // Print empty returnables section
+            printService.printLine("RETURNABLES DROPPED OFF", "None");
+
+            // Print footer
+            printService.printFooter(
+                    "Thank you for your business",
+                    "Goods sold are not returnable",
+                    "");
+
+        } catch (Exception e) {
+            Log.e("InvoicingActivity", "Error printing invoice: " + e.getMessage());
+        }
     }
 }

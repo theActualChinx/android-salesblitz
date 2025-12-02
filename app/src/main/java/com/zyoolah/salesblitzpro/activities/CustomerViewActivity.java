@@ -17,8 +17,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.zyoolah.salesblitzpro.R;
-import com.zyoolah.salesblitzpro.persistence.dtos.IdNameDTO;
-import com.zyoolah.salesblitzpro.persistence.entities.CurrencyEntity;
+import com.zyoolah.salesblitzpro.persistence.dtos.CashbookDTO;
+import com.zyoolah.salesblitzpro.persistence.entities.CashbookEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerVisitEntity;
 import com.zyoolah.salesblitzpro.services.DBService;
@@ -28,13 +28,14 @@ import com.zyoolah.salesblitzpro.views.TopHeaderLayout;
 
 import java.text.DecimalFormat;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class CustomerViewActivity extends AppCompatActivity {
 
     TextView creditLimit, balance;
     Spinner spinner;
-    List<IdNameDTO> currencies;
+    List<CashbookDTO> cashbooks;
     LinearLayout endVisit;
 
     @Override
@@ -64,9 +65,10 @@ public class CustomerViewActivity extends AppCompatActivity {
             balance.setText(String.format("%s", new DecimalFormat("0.00").format(customerInfo.getBalance())));
             credit_limit.setText(String.format("%s", new DecimalFormat("0.00").format(customerInfo.getCreditLimit())));
 
-            currencies = new CurrencyEntity(db).getAllCurrencies();
+            cashbooks = new CashbookEntity(db).getCashbooks();
+
             spinner = findViewById(R.id.currency_spinner);
-            spinner.setAdapter(new ArrayAdapter<>(this, androidx.appcompat.R.layout.support_simple_spinner_dropdown_item, currencies.stream().map(a -> a.getName()).collect(Collectors.toList())));
+            spinner.setAdapter(new ArrayAdapter<>(this, androidx.appcompat.R.layout.support_simple_spinner_dropdown_item, cashbooks.stream().map(CashbookDTO::getName).collect(Collectors.toList())));
 
         } catch(Exception exc) {
             exc.printStackTrace();
@@ -78,7 +80,8 @@ public class CustomerViewActivity extends AppCompatActivity {
         view.setVisibility(View.GONE);
         try {
             if (spinner.getSelectedItem() != null) {
-                new InvoicingService(this).createInvoice(currencies.get(spinner.getSelectedItemPosition()).getId());
+                String cashbookId = cashbooks.get(spinner.getSelectedItemPosition()).getId();
+                new InvoicingService(this).createInvoice(UUID.fromString(cashbookId));
                 this.gotoInvoiceView();
             }
         } catch (Exception exc) {

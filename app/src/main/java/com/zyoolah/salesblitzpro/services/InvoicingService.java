@@ -1,8 +1,10 @@
 package com.zyoolah.salesblitzpro.services;
 
+import android.app.Activity;
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
+import android.widget.Toast;
 
 import com.zyoolah.salesblitzpro.persistence.entities.BlitzEntity;
 import com.zyoolah.salesblitzpro.persistence.entities.CustomerVisitEntity;
@@ -22,14 +24,14 @@ public class InvoicingService {
         this.ctx = ctx;
     }
 
-    public void createInvoice(UUID currency) {
+    public void createInvoice(UUID cashbook) {
         try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
             db.beginTransaction();
             try {
                 BlitzEntity.Blitz blitz = new BlitzEntity(db).getCurrentBlitz();
                 CustomerVisitEntity.CustomerVisit visit = new CustomerVisitEntity(db).getActiveVisit();
                 String invoiceNumber = new SellerEntity(db).getSeller().getId() + '-' + UUID.randomUUID();
-                new InvoiceEntity(db).insertInvoice(invoiceNumber, blitz.getId().toString(), visit.getId().toString(), currency.toString());
+                new InvoiceEntity(db).insertInvoice(invoiceNumber, blitz.getId().toString(), visit.getId().toString(), cashbook.toString());
                 db.setTransactionSuccessful();
             } catch (Exception exc) {
                 exc.printStackTrace();
@@ -60,6 +62,25 @@ public class InvoicingService {
             } catch (Exception exc) {
                 exc.printStackTrace();
             }
+        }
+    }
+
+    public void closeInvoiceSession() {
+        try (SQLiteDatabase db = new DBService(ctx).getWritableDatabase()) {
+            InvoiceEntity invoiceEntity = new InvoiceEntity(db);
+            InvoiceEntity.Invoice invoice = invoiceEntity.getCurrentInvoice();
+            if (invoice == null) {
+                ((Activity) this.ctx).runOnUiThread(() -> {
+                    Toast.makeText(this.ctx, "No active invoice session to close", Toast.LENGTH_LONG).show();
+                });
+                return;
+            }
+            invoiceEntity.markInvoiceAsCompleted(invoice.getId());
+        } catch (Exception e) {
+            e.printStackTrace();
+            ((Activity) this.ctx).runOnUiThread(() -> {
+                Toast.makeText(this.ctx, "Error closing invoice session: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            });
         }
     }
 

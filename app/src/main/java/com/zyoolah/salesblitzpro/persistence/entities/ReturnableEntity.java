@@ -73,6 +73,10 @@ public class ReturnableEntity implements BaseColumns {
         return returnable;
     }
 
+    public void clearAll() {
+        db.delete(TABLE_NAME, null, null);
+    }
+
     public static class Returnable {
         private UUID id;
         private String code;

@@ -69,7 +69,7 @@ public class CustomerEntity implements BaseColumns {
         values.put(COLUMN_CREATION_TIME, creationTime);
         values.put(COLUMN_CREDIT_LIMIT, creditLimit);
         values.put(COLUMN_BALANCE, balance);
-        values.put(COLUMN_SYNCED, 0); // Default to unsynced
+        values.put(COLUMN_SYNCED, 0);
         db.insert(TABLE_NAME, null, values);
     }
 

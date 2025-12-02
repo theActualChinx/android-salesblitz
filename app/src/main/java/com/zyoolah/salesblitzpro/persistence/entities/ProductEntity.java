@@ -143,6 +143,10 @@ public class ProductEntity implements BaseColumns {
         return products;
     }
 
+    public void clearAll() {
+        db.delete(TABLE_NAME, null, null);
+    }
+
     public static class Product {
         private UUID id;
         private String code;

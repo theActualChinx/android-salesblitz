@@ -60,6 +60,10 @@ public class CurrencyEntity implements BaseColumns {
         return currencies;
     }
 
+    public void clearAll() {
+        db.delete(TABLE_NAME, null, null);
+    }
+
     public static class Currency {
         private UUID id;
         private String name;
